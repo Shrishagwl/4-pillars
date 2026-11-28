@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from engine.clues import LOCATION_CHECK_MAX_METERS
+from engine.clustering import cluster_silent_meters
 from engine.contracts import Action, Cause
 from engine.decision import DEFAULT_COSTS, RIGHT_ACTION, Costs
 from engine.pipeline import Scorer, Signals
@@ -67,18 +68,55 @@ class EngineSystem:
     # The two API changes we propose to Telstra. Off = the API as it is today.
     outage_shapes: bool = False
     restore_events: bool = False
+    # Today's API: ask Location Verification about the SIMs in small clusters; one found at its
+    # meter's address again is back online, so it drops out (engine v3). Off for v1 and v2.
+    location_restores: bool = False
+    # Hold visits to small clusters younger than this (engine v3). None = no hold (v1, v2).
+    hold_s: float | None = None
+    # Keep incidents whose meters are still dark open this long (engine v3). None = v1, v2.
+    linger_s: float | None = None
+    # Split power-cut transformers out of bigger clusters (engine v3). False = v1, v2.
+    split_bursts: bool = False
     step_s: int = 30
 
     def signals(self, run: Run, now: datetime) -> Signals:
-        return Signals(
+        base = Signals(
             outage_suburbs=run.outage_suburbs_at(now),
             moved_msisdns=run.moved_msisdns_at(now),
             outage_msisdns=run.outage_msisdns_at(now) if self.outage_shapes else None,
             restored=run.restores if self.restore_events else None,
         )
+        if not self.location_restores:
+            return base
+        # Same order as the live service: find the clusters first, then only ask Location
+        # Verification about the SIMs in small ones.
+        clusters = cluster_silent_meters(
+            run.events_until(now),
+            run.grid.topology,
+            now,
+            restored=base.restored,
+            split_bursts=self.split_bursts,
+        )
+        small = {
+            m.meter.msisdn
+            for c in clusters
+            if c.size <= LOCATION_CHECK_MAX_METERS
+            for m in c.members
+        }
+        found = {m: at for m, at in run.reachable_at(now).items() if m in small}
+        restored = {**(base.restored or {}), **found}
+        return Signals(
+            outage_suburbs=base.outage_suburbs,
+            moved_msisdns=base.moved_msisdns,
+            outage_msisdns=base.outage_msisdns,
+            restored=restored or None,
+        )
 
     def __call__(self, run: Run) -> Outcome:
-        tracker = IncidentTracker(run.grid.topology, self.scorer, self.costs)
+        linger = timedelta(seconds=self.linger_s) if self.linger_s is not None else None
+        tracker = IncidentTracker(
+            run.grid.topology, self.scorer, self.costs, self.hold_s, linger, self.split_bursts
+        )
         outage_calls: set[tuple[str, int]] = set()  # the gateway caches a suburb for a minute
         location_calls: set[str] = set()
         correct_since: datetime | None = None

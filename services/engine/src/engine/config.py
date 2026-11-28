@@ -27,8 +27,9 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     # Where the meter list comes from (ingest-api owns it). Empty = no live service.
     ingest_url: str = ""
-    # "v1" rules or "v2" learned model (MODEL_PATH points at its model.json).
-    scorer: str = "v1"
+    # "v3" (default): the learned model in engine/models/v3.json. "v1": the hand-made rules.
+    # MODEL_PATH swaps in another model.json.
+    scorer: str = "v3"
     model_path: str = ""
     # Re-score this often even with no new events: incidents change as time passes.
     tick_seconds: float = 30.0

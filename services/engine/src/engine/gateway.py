@@ -13,6 +13,7 @@ import os
 import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 import httpx2
 
@@ -93,7 +94,9 @@ class Gateway:
         timeout: float = 5.0,
         transport: httpx2.BaseTransport | None = None,
         auth: Callable[[str], dict[str, str]] = _cloud_run_token,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
+        self._now = now
         self._base = base_url.rstrip("/")
         self._auth = auth
         self._client = httpx2.Client(base_url=self._base, timeout=timeout, transport=transport)
@@ -117,19 +120,29 @@ class Gateway:
         return list(res.json()["outages"]["current"])
 
     def verify_location(
-        self, msisdn: str, lat: float, lon: float, incident_id: str | None = None
-    ) -> str | None:
-        """TRUE, FALSE, PARTIAL, or None when the network couldn't locate the SIM."""
+        self,
+        msisdn: str,
+        lat: float,
+        lon: float,
+        incident_id: str | None = None,
+        max_age_s: int | None = None,
+    ) -> tuple[str | None, datetime | None]:
+        """(TRUE / FALSE / PARTIAL, when the network last located it), or (None, None) when it
+        couldn't locate the SIM or only has a fix older than `max_age_s`."""
+        body: dict = {"msisdn": msisdn, "latitude": lat, "longitude": lon}
+        if max_age_s is not None:
+            body["maxAge"] = max(0, max_age_s)
         try:
             res = self._client.post(
-                "/v1/location-verification",
-                json={"msisdn": msisdn, "latitude": lat, "longitude": lon},
-                headers=self._headers(incident_id),
+                "/v1/location-verification", json=body, headers=self._headers(incident_id)
             )
             res.raise_for_status()
         except httpx2.HTTPError as err:
             raise GatewayError(f"location verification for {msisdn}: {err}") from err
-        return res.json()["verificationResult"]
+        answer = res.json()
+        located = answer.get("lastLocationTime")
+        when = datetime.fromisoformat(located.replace("Z", "+00:00")) if located else None
+        return answer["verificationResult"], when
 
     def signals(
         self, clusters: Iterable[Cluster], incident_ids: dict[str, str] | None = None
@@ -184,16 +197,25 @@ class Gateway:
             }
 
         # Location Verification, only for small clusters (one or a few meters: tamper suspects).
+        # FALSE = the SIM is somewhere else (tamper). A fresh TRUE = it is back online at home,
+        # so the meter isn't silent any more (a brief dropout): it counts as restored. Only a fix
+        # newer than when the meter went quiet counts, which `maxAge` asks the network for.
         moved: set[str] | None = None
+        restored: dict[str, datetime] = {}
         for cluster in clusters:
             if cluster.size > LOCATION_CHECK_MAX_METERS:
                 continue
             for m in cluster.members:
                 if m.meter.lat is None or m.meter.lon is None:
                     continue
+                age = int((self._now() - m.silent_at).total_seconds())
                 try:
-                    result = self.verify_location(
-                        m.meter.msisdn, m.meter.lat, m.meter.lon, ids.get(cluster.cluster_id)
+                    result, located_at = self.verify_location(
+                        m.meter.msisdn,
+                        m.meter.lat,
+                        m.meter.lon,
+                        ids.get(cluster.cluster_id),
+                        max_age_s=age,
                     )
                 except GatewayError:
                     log.warning("no location answer for %s", m.meter.msisdn, exc_info=True)
@@ -201,11 +223,14 @@ class Gateway:
                 moved = moved if moved is not None else set()
                 if result == "FALSE":
                     moved.add(m.meter.msisdn)
+                elif result == "TRUE" and located_at is not None and located_at >= m.silent_at:
+                    restored[m.meter.msisdn] = located_at
 
         return Signals(
             outage_suburbs=outage_suburbs,
             moved_msisdns=moved,
             outage_msisdns=outage_msisdns,
+            restored=restored or None,
         )
 
     def close(self) -> None:

@@ -63,6 +63,7 @@ def write_results(out_dir: Path, outcomes: list[Outcome], title: str = "Results"
         )
         + "\n",
         encoding="utf-8",
+        newline="\n",
     )
 
     kinds = sorted({o.kind for o in outcomes})
@@ -77,6 +78,7 @@ def write_results(out_dir: Path, outcomes: list[Outcome], title: str = "Results"
         + "\n".join(kind_lines)
         + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     return summaries
 

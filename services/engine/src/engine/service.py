@@ -23,14 +23,14 @@ from datetime import UTC, datetime, timedelta
 
 from .clustering import cluster_silent_meters
 from .contracts import MeterSilentEvent
-from .decision import DEFAULT_COSTS, Costs
+from .decision import DEFAULT_COSTS, DEFAULT_HOLD_S, Costs
 from .gateway import Gateway
 from .pipeline import Scorer, Signals
 from .rules import score_v1
 from .store import EngineStore
 from .summary import Generate, with_summary
 from .topology import Meter, Topology
-from .tracker import Incident, IncidentTracker
+from .tracker import DEFAULT_LINGER, Incident, IncidentTracker
 
 log = logging.getLogger(__name__)
 
@@ -54,7 +54,11 @@ class EngineService:
         clock: Clock = utc_now,
         lookback: timedelta = timedelta(hours=2),
         topology_refresh: timedelta = timedelta(seconds=30),
+        hold_s: float | None = DEFAULT_HOLD_S,
+        linger: timedelta | None = DEFAULT_LINGER,
+        split_bursts: bool = True,
     ) -> None:
+        self._split_bursts = split_bursts
         self._load_meters = load_meters
         self._store = store
         self._gateway = gateway
@@ -69,7 +73,7 @@ class EngineService:
         self._events: dict[tuple[str, datetime, int], MeterSilentEvent] = {}
         self._topology = Topology([])
         self._topology_loaded_at: float | None = None
-        self._tracker = IncidentTracker(self._topology, scorer, costs)
+        self._tracker = IncidentTracker(self._topology, scorer, costs, hold_s, linger, split_bursts)
         self._saved: dict[str, tuple] = {}  # incident id -> last verdict written
         self.incidents: list[Incident] = []
 
@@ -150,7 +154,9 @@ class EngineService:
 
         signals = Signals()
         if self._gateway is not None:
-            clusters = cluster_silent_meters(events, self._topology, now)
+            clusters = cluster_silent_meters(
+                events, self._topology, now, split_bursts=self._split_bursts
+            )
             if clusters:
                 ids = self._incident_ids_for(clusters)
                 signals = self._gateway.signals(clusters, ids)

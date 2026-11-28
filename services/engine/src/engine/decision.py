@@ -32,6 +32,12 @@ RIGHT_ACTION: dict[Cause, Action] = {
 REAL_ACTIONS: tuple[Action, ...] = tuple(RIGHT_ACTION.values())
 
 DEFAULT_MIN_CONFIDENCE = 0.6
+# Clusters this small get held before a visit (the same size Location Verification checks).
+HOLD_MAX_METERS = 3
+# How long to hold. Picked on training seeds 2000-2099 (docs/engine-v3.md): wasted visits per
+# run fell from 1.75 with no hold to 0.56 at 8 min, 0.18 at 12 and 0.01 at 15, with accuracy
+# unchanged; 20 min gained nothing more. It rests on the twin's 1-15 minute dropouts (#23).
+DEFAULT_HOLD_S = 15 * 60
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +82,9 @@ class Costs:
         """Avoidable cost of taking `action` when the true cause is `cause`."""
         if action is Action.MANUAL_REVIEW:
             return self.manual_review + self.review_delay_share * self.missed(cause, meters)
+        if action is Action.HOLD_AND_RECHECK:
+            # Like a review without the operator: the real action is only delayed.
+            return self.review_delay_share * self.missed(cause, meters)
         if action is RIGHT_ACTION[cause]:
             return 0.0
         on_site = {Action.DISPATCH_METER_TECH, Action.INVESTIGATE_TAMPER}
@@ -104,6 +113,31 @@ class Decision:
     action: Action
     expected_costs: dict[Action, float]  # for the four real actions
     reason: str
+
+
+def hold_lone_meters(
+    decision: Decision, size: int, age_s: float, moved: bool, hold_s: float | None
+) -> Decision:
+    """Don't send anyone to a small cluster that only just went quiet.
+
+    A lone meter that drops off looks the same at first whether it died or will come back in
+    a few minutes. While the cluster is younger than `hold_s` we keep the verdict but hold
+    the visit; by then Location Verification has either found the SIM at home again (it
+    drops out of the cluster) or not. If the SIM turned up somewhere else, there is nothing
+    to wait for.
+    """
+    on_site = {Action.DISPATCH_METER_TECH, Action.INVESTIGATE_TAMPER}
+    if hold_s is None or decision.action not in on_site or moved:
+        return decision
+    if size > HOLD_MAX_METERS or age_s >= hold_s:
+        return decision
+    left = hold_s - age_s
+    return Decision(
+        Action.HOLD_AND_RECHECK,
+        decision.expected_costs,
+        f"would be {decision.action}, but {size} meter(s) silent for only {age_s / 60:.0f} min: "
+        f"most lone dropouts come back, so wait {left / 60:.0f} more min and re-check",
+    )
 
 
 def expected_cost(

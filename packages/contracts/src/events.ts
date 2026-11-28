@@ -37,6 +37,8 @@ export const Action = Type.Union([
   Type.Literal('DISPATCH_METER_TECH'),
   Type.Literal('INVESTIGATE_TAMPER'),
   Type.Literal('MANUAL_REVIEW'),
+  // A lone silent meter: wait and re-check with Location Verification before sending anyone.
+  Type.Literal('HOLD_AND_RECHECK'),
 ]);
 export type Action = Static<typeof Action>;
 

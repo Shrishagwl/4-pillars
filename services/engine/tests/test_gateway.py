@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx2
 
@@ -32,6 +32,7 @@ class FakeGateway:
         self.located = located or {}  # msisdn -> TRUE / FALSE / PARTIAL / None
         self.fail = fail
         self.requests: list[httpx2.Request] = []
+        self.max_ages: list[int | None] = []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(request)
@@ -41,13 +42,26 @@ class FakeGateway:
             current = self.outages.get(request.url.params["suburb"], [])
             return httpx2.Response(200, json={"outages": {"current": current, "past": []}})
         body = json.loads(request.content)
+        self.max_ages.append(body.get("maxAge"))
+        answer = self.located[body["msisdn"]]
+        result, located_at = answer if isinstance(answer, tuple) else (answer, None)
         return httpx2.Response(
-            200, json={"msisdn": body["msisdn"], "verificationResult": self.located[body["msisdn"]]}
+            200,
+            json={
+                "msisdn": body["msisdn"],
+                "verificationResult": result,
+                "lastLocationTime": located_at,
+            },
         )
 
 
 def gateway_for(fake: FakeGateway) -> Gateway:
-    return Gateway("http://gateway:8082", transport=httpx2.MockTransport(fake), auth=lambda _: {})
+    return Gateway(
+        "http://gateway:8082",
+        transport=httpx2.MockTransport(fake),
+        auth=lambda _: {},
+        now=lambda: T0 + timedelta(minutes=10),
+    )
 
 
 def test_listed_outage_with_an_area_gives_suburbs_and_exact_sims():
@@ -99,3 +113,24 @@ def test_point_in_multipolygon_with_a_hole():
     assert not inside((5, 5), polygons)  # in the hole
     assert inside((20.9, 20.5), polygons)
     assert not inside((15, 15), polygons)
+
+
+def test_a_sim_found_at_home_after_it_went_quiet_is_back_online():
+    back, stale, dead = (
+        meter(1),
+        meter(2, "Brunswick", "3056"),
+        meter(3, "Pascoe Vale South", "3044"),
+    )
+    fake = FakeGateway(
+        located={
+            back.msisdn: ("TRUE", "2026-11-25T00:12:00Z"),  # fresh fix after it went quiet
+            stale.msisdn: ("TRUE", "2026-11-25T00:01:00Z"),  # only a fix from before
+            dead.msisdn: (None, None),  # can't be located: no power
+        }
+    )
+    signals = gateway_for(fake).signals(
+        [cluster("c1", back), cluster("c2", stale), cluster("c3", dead)]
+    )
+    assert set(signals.restored) == {back.msisdn}
+    assert signals.moved_msisdns == set()
+    assert fake.max_ages == [600, 600, 600]  # asks for a fix no older than the silence

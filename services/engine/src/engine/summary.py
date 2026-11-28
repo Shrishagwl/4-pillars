@@ -33,6 +33,8 @@ ACTION_WORDS = {
     "network is back.",
     Action.DISPATCH_METER_TECH: "A meter technician has been sent.",
     Action.INVESTIGATE_TAMPER: "The meter has been flagged for a tamper investigation.",
+    Action.HOLD_AND_RECHECK: "No one has been sent yet: a lone meter that drops off often "
+    "comes back, so the engine is waiting a few minutes and will check again.",
     Action.MANUAL_REVIEW: "The engine is not sure enough to act, so an operator needs to "
     "review it.",
 }

@@ -161,6 +161,9 @@ def test_an_aged_out_incident_is_closed_in_the_database(store):
     s.rebuild()
     s.accept(with_uuids(power_outage_on("T5")))
     clock.now = NOW + timedelta(minutes=30)
-    s.tick()
+    s.tick()  # its meters aged out of the window but are still dark: it stays open (v3)
+    assert count(store, "SELECT count(*) FROM engine.incidents WHERE closed_at IS NOT NULL") == 0
+    clock.now = NOW + timedelta(minutes=60)
+    s.tick()  # past the 45-minute linger: closed
     assert count(store, "SELECT count(*) FROM engine.incidents WHERE closed_at IS NOT NULL") == 1
     assert store.latest_verdicts() == []
