@@ -53,11 +53,15 @@ def meters_from_ingest(ingest_url: str):
     return load
 
 
+# The v3 model ships with the engine (trained by `pillars-eval run`, see docs/engine-v3.md).
+BUNDLED_MODEL = Path(__file__).parent / "models" / "v3.json"
+
+
 def scorer_from_settings(settings: Settings):
-    if settings.scorer == "v2":
-        model = NaiveBayes.load(Path(settings.model_path))
-        return model.score
-    return score_v1
+    if settings.scorer == "v1":
+        return score_v1
+    model = NaiveBayes.load(Path(settings.model_path) if settings.model_path else BUNDLED_MODEL)
+    return model.score
 
 
 def create_app(settings: Settings | None = None, sink: EventSink | None = None) -> FastAPI:

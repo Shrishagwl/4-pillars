@@ -58,8 +58,12 @@ class Step:
     payload: dict = field(compare=False)
 
 
-def plan(result: RunResult, shift: timedelta) -> list[Step]:
-    """Everything to send, in time order, already moved onto the wall clock."""
+def plan(result: RunResult, shift: timedelta, twin: Twin | None = None) -> list[Step]:
+    """Everything to send, in time order, already moved onto the wall clock.
+
+    With the twin, it also keeps Location Verification honest: a SIM that drops off can't be
+    located until it comes back (end of a dropout, or a repair), when the network finds it at
+    home again. That's how the engine tells a brief dropout from a dead meter."""
     steps = [
         Step(r.event_time + shift, "loc", {
             "msisdn": r.msisdn,
@@ -78,6 +82,33 @@ def plan(result: RunResult, shift: timedelta) -> list[Step]:
                 **({"end": (o.restored_at + shift).isoformat()} if o.restored_at else {}),
             })
         )  # fmt: skip
+    if twin is not None:
+        where = {m.msisdn: (m.lat, m.lon) for m in twin.meters}
+        by_id = {m.meter_id: m.msisdn for m in twin.meters}
+
+        def device(msisdn: str, at: datetime, locatable: bool) -> Step:
+            lat, lon = where[msisdn]
+            return Step(at + shift, "move", {
+                "phoneNumber": f"+{msisdn}",
+                "latitude": lat,
+                "longitude": lon,
+                "locatable": locatable,
+                "locatedAt": (at + shift).isoformat(),
+            })  # fmt: skip
+
+        for r in result.loc_reports:
+            steps.append(device(r.msisdn, r.event_time, False))
+        for d in result.background:
+            if d.back_at is not None:
+                steps.append(device(d.msisdn, d.back_at, True))
+        moved = {m.msisdn for m in result.relocations}
+        for i in result.answer_key:
+            if i.restored_at is not None:
+                steps.extend(
+                    device(by_id[mid], i.restored_at, True)
+                    for mid in i.meter_ids
+                    if by_id[mid] not in moved
+                )
     for m in result.relocations:
         steps.append(
             Step(m.moved_at + shift, "move", {
@@ -201,7 +232,8 @@ class Player:
             raise RuntimeError("a scenario is already playing; stop it first")
         now = self._clock()
         shift = shift_for(result, run_start, now)
-        steps = plan(result, shift)
+        twin = build_twin(result.twin_seed)
+        steps = plan(result, shift, twin)
         self.status = Status(
             state="preparing",
             scenario=result.scenario,
@@ -222,9 +254,7 @@ class Player:
             ],
         )
         self._stop.clear()
-        self._thread = threading.Thread(
-            target=self._play, args=(build_twin(result.twin_seed), steps), daemon=True
-        )
+        self._thread = threading.Thread(target=self._play, args=(twin, steps), daemon=True)
         self._thread.start()
         return self.status
 

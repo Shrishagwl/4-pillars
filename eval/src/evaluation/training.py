@@ -4,8 +4,12 @@ One example = the clues of the real fault's cluster at one moment + the real cau
 We take several moments per run (early, middle, late) because the engine has to score a
 cluster while it is still growing, not only once everything has arrived.
 
-The model is trained on seeds 1000+ and scored on seeds 0-49, so it is never tested on a run
-it has already seen. That gap is what makes "beats v1 on held-out runs" a fair claim.
+Which seeds are for what (never mix them):
+  2000-2199  training: the counts in the model (2000-2099 also picked the hold time)
+  2200-2299  calibration: the model's temperature
+  0-999      development: what we look at while improving the engine
+  1000-1199  held out: only for the final check, on layout 42 and two layouts (9001, 31337)
+             that nothing else ever runs. Never train or tune on them.
 """
 
 from collections.abc import Collection, Iterable, Sequence
@@ -21,7 +25,10 @@ from .runner import cached_run
 from .sim import KINDS, SimSettings
 from .systems import EngineSystem
 
-TRAIN_SEEDS = range(1000, 1100)
+TRAIN_SEEDS = range(2000, 2200)
+CALIBRATION_SEEDS = range(2200, 2300)
+HOLDOUT_SEEDS = range(1000, 1200)
+HOLDOUT_LAYOUTS = (9001, 31337)
 # Seconds after the fault at which we take an example.
 SNAPSHOTS_S = (60, 180, 300, 480, 780, 1200, 1800)
 
@@ -33,9 +40,17 @@ def training_examples(
     kinds: Sequence[str] = KINDS,
     outage_shapes: bool = False,
     restore_events: bool = False,
+    location_restores: bool = False,
 ) -> tuple[tuple[Clues, Cause], ...]:
+    held_out = set(seeds) & set(HOLDOUT_SEEDS)
+    if held_out or settings.twin_seed in HOLDOUT_LAYOUTS:
+        raise ValueError("refusing to train on the held-out seeds or layouts")
     # Borrow the engine system's view of the world so training sees what scoring will see.
-    view = EngineSystem(outage_shapes=outage_shapes, restore_events=restore_events)
+    view = EngineSystem(
+        outage_shapes=outage_shapes,
+        restore_events=restore_events,
+        location_restores=location_restores,
+    )
     examples = []
     for kind in kinds:
         for seed in seeds:
@@ -86,3 +101,27 @@ def v2_system(
     return EngineSystem(
         name=name, scorer=model.score, outage_shapes=outage_shapes, restore_events=restore_events
     )
+
+
+def train_v3(settings: SimSettings | None = None, drop: Collection[str] = ()) -> NaiveBayes:
+    """v3's model: the same naive Bayes, trained on what v3 sees (Location Verification takes
+    SIMs that came back out of the clusters), then calibrated on separate seeds."""
+    settings = settings or SimSettings()
+    counted = NaiveBayes.fit(training_examples(settings, location_restores=True), drop=drop)
+    calibration = training_examples(settings, seeds=CALIBRATION_SEEDS, location_restores=True)
+    return counted.fit_temperature(calibration)
+
+
+def v3_system(model: NaiveBayes, name: str = "engine-v3", **overrides) -> EngineSystem:
+    """v3 = the v3 model + Location Verification restores + holding visits to lone meters."""
+    from engine.decision import DEFAULT_HOLD_S
+    from engine.tracker import DEFAULT_LINGER
+
+    options = {
+        "location_restores": True,
+        "hold_s": DEFAULT_HOLD_S,
+        "linger_s": DEFAULT_LINGER.total_seconds(),
+        "split_bursts": True,
+        **overrides,
+    }
+    return EngineSystem(name=name, scorer=model.score, **options)

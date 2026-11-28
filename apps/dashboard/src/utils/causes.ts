@@ -37,6 +37,7 @@ export const ACTION_TEXT: Record<Action, ActionText> = {
   DISPATCH_METER_TECH: { button: 'Send meter technician', done: 'Technician sent' },
   INVESTIGATE_TAMPER: { button: 'Investigate tamper', done: 'Investigation opened' },
   MANUAL_REVIEW: { button: 'Review manually', done: 'Marked as reviewed' },
+  HOLD_AND_RECHECK: { button: 'Send now anyway', done: 'Technician sent' },
 };
 
 /** One sentence for the "Recommended action" card. */
@@ -55,6 +56,8 @@ export function actionSentence(incident: Incident): string {
       return `Investigate possible tampering at meter ${incident.meterIds[0]}`;
     case 'MANUAL_REVIEW':
       return 'Check this one by hand before sending anyone';
+    case 'HOLD_AND_RECHECK':
+      return `Waiting a few minutes on meter ${incident.meterIds[0]}: it may come back by itself`;
   }
 }
 

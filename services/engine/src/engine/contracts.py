@@ -37,6 +37,9 @@ class Action(StrEnum):
     DISPATCH_METER_TECH = "DISPATCH_METER_TECH"
     INVESTIGATE_TAMPER = "INVESTIGATE_TAMPER"
     MANUAL_REVIEW = "MANUAL_REVIEW"
+    # A lone silent meter: wait a few minutes and ask Location Verification before sending
+    # anyone, because most lone meters that drop off come back by themselves.
+    HOLD_AND_RECHECK = "HOLD_AND_RECHECK"
 
 
 class MeterSilentEvent(BaseModel):

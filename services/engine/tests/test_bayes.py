@@ -123,3 +123,19 @@ def test_model_plugs_into_the_pipeline_in_place_of_the_rules():
     assert a.result.cause is Cause.POWER
     assert a.result.rule == "naive-bayes"
     assert a.decision.action is Action.DISPATCH_POWER_CREW
+
+
+def test_temperature_softens_probabilities_and_is_saved():
+    warm = MODEL.with_temperature(3.0)
+    assert max(warm.probabilities(POWER).values()) < max(MODEL.probabilities(POWER).values())
+    assert warm.score(POWER).cause is MODEL.score(POWER).cause  # same ranking, softer numbers
+    assert NaiveBayes.from_json(warm.to_json()).temperature == 3.0
+    assert NaiveBayes.from_json(MODEL.to_json()).temperature == 1.0
+
+
+def test_fit_temperature_picks_the_best_brier_score():
+    # Two of three clusters that look like a power cut really were: "certainly power" is too
+    # sure, so a temperature above 1 should win.
+    examples = [(POWER, Cause.POWER), (POWER, Cause.POWER), (POWER, Cause.NETWORK)]
+    fitted = MODEL.fit_temperature(examples, grid=[1.0, 2.0, 4.0])
+    assert fitted.temperature > 1.0

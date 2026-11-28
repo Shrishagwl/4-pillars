@@ -70,7 +70,7 @@ def test_a_power_cut_is_played_live_into_the_fake():
     p.start(result, DEFAULT_START)
     p._thread.join(timeout=30)
     assert p.status.state == "finished"
-    assert p.status.sent == len(result.loc_reports)
+    assert p.status.sent == p.status.total  # LoC reports plus Location Verification updates
 
     # Set-up first: meters to ingest (with the key), SIMs subscribed, SIMs placed.
     first = services.calls[0]
@@ -100,8 +100,21 @@ def test_network_outages_and_tamper_moves_are_sent_too():
     tamper = run_scenario(load_scenario(SCENARIOS / "tamper.yaml"), 0)
     p.start(tamper, DEFAULT_START)
     p._thread.join(timeout=30)
-    moves = [b for b in services.sent("/fake/location-verification/devices") if "phoneNumber" in b]
-    assert len(moves) == len(tamper.relocations)
+    placed = [b for b in services.sent("/fake/location-verification/devices") if "phoneNumber" in b]
+    moved = [b for b in placed if b.get("locatable") is None]  # relocations carry no flag
+    assert len(moved) == len(tamper.relocations)
+
+
+def test_location_verification_follows_the_meters_going_offline_and_back():
+    from twin.grid import build_twin
+
+    result = run_scenario(load_scenario(SCENARIOS / "normal-day.yaml"), 1)
+    steps = plan(result, timedelta(0), build_twin(result.twin_seed))
+    offline = {s.payload["phoneNumber"] for s in steps if s.payload.get("locatable") is False}
+    back = {s.payload["phoneNumber"] for s in steps if s.payload.get("locatable") is True}
+    reported = {f"+{r.msisdn}" for r in result.loc_reports}
+    assert offline == reported  # every SIM that dropped off can't be located
+    assert back == {f"+{d.msisdn}" for d in result.background if d.back_at} & (back | reported)
 
 
 def test_api_starts_a_fault_reports_status_and_stops():

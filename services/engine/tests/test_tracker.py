@@ -96,3 +96,23 @@ def test_incident_gives_a_verdict_for_the_dashboard():
     assert verdict.incidentId == "inc-0001"
     assert verdict.cause is Cause.POWER
     assert verdict.evidence
+
+
+def test_a_dark_meter_lingers_and_picks_up_a_late_move():
+    # One meter goes quiet. 20 minutes later it has aged out of the window, but Location
+    # Verification now says its SIM is elsewhere: with linger the incident is still open and
+    # turns into a tamper; without it, it closed as a meter fault and never saw the move.
+    event = silent("T5-M01", 0, 7)
+    late = NOW + timedelta(minutes=20)
+    moved = Signals(moved_msisdns={event.msisdn})
+
+    plain = IncidentTracker(TOPOLOGY)
+    plain.update([event], NOW)
+    assert plain.update([event], late, moved) == []
+
+    lingering = IncidentTracker(TOPOLOGY, linger=timedelta(minutes=45))
+    lingering.update([event], NOW)
+    [incident] = lingering.update([event], late, moved)
+    assert incident.assessment.result.cause is Cause.TAMPER
+    # A meter that came back closes, and so does anything past the linger time.
+    assert lingering.update([event], late, Signals(restored={event.msisdn: late})) == []

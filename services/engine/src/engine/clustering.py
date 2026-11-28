@@ -19,7 +19,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from .contracts import MeterSilentEvent
+from .contracts import MeterSilentEvent, ReasonGroup, reason_group
 from .topology import Meter, Topology
 
 log = logging.getLogger(__name__)
@@ -127,9 +127,22 @@ def cluster_silent_meters(
     window: timedelta = DEFAULT_WINDOW,
     suburb_link_gap: timedelta = DEFAULT_SUBURB_LINK_GAP,
     restored: Mapping[str, datetime] | None = None,
+    split_bursts: bool = False,
 ) -> list[Cluster]:
     """Group the meters that went silent in the window. Returns clusters, earliest first."""
+    events = events if isinstance(events, list | tuple) else list(events)  # read twice below
     silent = silent_meters_in_window(events, topology, now, window, restored)
+    clusters = _link(silent, suburb_link_gap)
+    if split_bursts:
+        powered_off = power_burst_transformers(events, topology, now)
+        clusters = [
+            part for c in clusters for part in _split_power_bursts(c, powered_off, suburb_link_gap)
+        ]
+    return sorted(clusters, key=lambda c: (c.first_silent_at, c.cluster_id))
+
+
+def _link(silent: list[SilentMeter], suburb_link_gap: timedelta) -> list[Cluster]:
+    """Union the meters by transformer and by suburb-and-time (rules 1 and 2)."""
     groups = _UnionFind(len(silent))
 
     by_transformer: dict[str, list[int]] = defaultdict(list)
@@ -163,4 +176,75 @@ def cluster_silent_meters(
         )
         for members in members_by_root.values()
     ]
-    return sorted(clusters, key=lambda c: (c.first_silent_at, c.cluster_id))
+    return clusters
+
+
+# A transformer whose meters say "detached" (most send a last gasp) within this long of each
+# other, covering at least this share of its meters that were still online, has lost power.
+BURST_WINDOW = timedelta(seconds=30)
+BURST_SHARE = 0.5
+BURST_MIN_METERS = 3
+# How far back we look for that burst. Longer than the clustering window: the last gasps age
+# out of the 15 minutes long before the transformer's meters come back.
+BURST_LOOKBACK = timedelta(hours=1)
+
+
+def power_burst_transformers(
+    events: Iterable[MeterSilentEvent], topology: Topology, now: datetime
+) -> set[str]:
+    """Transformers whose meters said "detached" together in the last hour (a power cut)."""
+    first_seen: dict[str, tuple[datetime, int, str]] = {}
+    for event in events:
+        if not (now - BURST_LOOKBACK <= event.eventTime <= now):
+            continue
+        meter = topology.get(event.msisdn)
+        if meter is None:
+            continue
+        seen = first_seen.get(meter.meter_id)
+        if seen is None or event.eventTime < seen[0]:
+            first_seen[meter.meter_id] = (event.eventTime, event.reasonCode, meter.transformer_id)
+
+    by_transformer: dict[str, list[tuple[datetime, int]]] = defaultdict(list)
+    for at, code, transformer in first_seen.values():
+        by_transformer[transformer].append((at, code))
+
+    powered_off = set()
+    for transformer, drops in by_transformer.items():
+        drops.sort()
+        detached = [at for at, code in drops if reason_group(code) is ReasonGroup.DETACHED]
+        start = 0
+        for end, t in enumerate(detached):
+            while t - detached[start] > BURST_WINDOW:
+                start += 1
+            count = end - start + 1
+            # Meters already silent before the burst (say, in a network outage) can't send a
+            # last gasp, so the share is of the meters that were still online.
+            already = sum(1 for at, _ in drops if at < detached[start])
+            online = topology.meters_on_transformer(transformer) - already
+            if count >= BURST_MIN_METERS and count >= BURST_SHARE * max(online, 1):
+                powered_off.add(transformer)
+                break
+    return powered_off
+
+
+def _split_power_bursts(
+    cluster: Cluster, powered_off: set[str], suburb_link_gap: timedelta
+) -> list[Cluster]:
+    """Pull each power-cut transformer out of a bigger cluster (engine v3).
+
+    The suburb rule links meters that went quiet close together, which is right for a network
+    outage but also glues a power cut to whatever else is going on nearby: a meter dying next
+    door, or a network outage in the same suburb. A power cut has its own fingerprint (one
+    transformer's meters saying "detached" within seconds), so each such transformer becomes its
+    own cluster and the rest is grouped again without it.
+    """
+    transformers = cluster.transformer_ids
+    cut = transformers & powered_off
+    if len(transformers) < 2 or not cut or cut == transformers:
+        return [cluster]
+    parts = []
+    for t in sorted(cut):
+        members = sorted((m for m in cluster.members if m.meter.transformer_id == t), key=_sort_key)
+        parts.append(Cluster("c-" + min(m.meter.meter_id for m in members), tuple(members)))
+    rest = [m for m in cluster.members if m.meter.transformer_id not in cut]
+    return parts + _link(sorted(rest, key=_sort_key), suburb_link_gap)

@@ -1,0 +1,157 @@
+{
+  "alpha": 1.0,
+  "temperature": 1.0,
+  "dropped": [],
+  "cause_counts": {
+    "POWER": 1000,
+    "NETWORK": 1004,
+    "METER_FAULT": 650,
+    "TAMPER": 887
+  },
+  "bucket_counts": {
+    "POWER": {
+      "size": {
+        "31+": 1000
+      },
+      "worst_transformer": {
+        "40-80%": 226,
+        "80%+": 774
+      },
+      "spread_across": {
+        "1 transformer": 861,
+        "2": 129,
+        "3+": 10
+      },
+      "burst": {
+        "75%+": 501,
+        "50-75%": 499
+      },
+      "detached": {
+        "50%+": 1000
+      },
+      "duration": {
+        "<30 s": 190,
+        "2 min+": 802,
+        "30 s-2 min": 8
+      },
+      "outage": {
+        "not listed": 740,
+        "listed": 260
+      },
+      "location": {
+        "not checked": 1000
+      }
+    },
+    "NETWORK": {
+      "size": {
+        "6-30": 123,
+        "31+": 877,
+        "1": 4
+      },
+      "worst_transformer": {
+        "5-40%": 390,
+        "40-80%": 397,
+        "80%+": 205,
+        "<5%": 12
+      },
+      "spread_across": {
+        "3+": 998,
+        "1 transformer": 4,
+        "2": 2
+      },
+      "burst": {
+        "50-75%": 107,
+        "25-50%": 368,
+        "<25%": 385,
+        "75%+": 144
+      },
+      "detached": {
+        "none": 1004
+      },
+      "duration": {
+        "30 s-2 min": 345,
+        "2 min+": 649,
+        "<30 s": 10
+      },
+      "outage": {
+        "not listed": 848,
+        "listed": 156
+      },
+      "location": {
+        "not checked": 1000,
+        "in place": 4
+      }
+    },
+    "METER_FAULT": {
+      "size": {
+        "1": 597,
+        "2-5": 53
+      },
+      "worst_transformer": {
+        "<5%": 650
+      },
+      "spread_across": {
+        "1 transformer": 622,
+        "2": 25,
+        "3+": 3
+      },
+      "burst": {
+        "75%+": 603,
+        "50-75%": 40,
+        "25-50%": 7
+      },
+      "detached": {
+        "none": 650
+      },
+      "duration": {
+        "<30 s": 603,
+        "2 min+": 26,
+        "30 s-2 min": 21
+      },
+      "outage": {
+        "not listed": 521,
+        "listed": 129
+      },
+      "location": {
+        "in place": 650
+      }
+    },
+    "TAMPER": {
+      "size": {
+        "1": 787,
+        "2-5": 100
+      },
+      "worst_transformer": {
+        "<5%": 887
+      },
+      "spread_across": {
+        "1 transformer": 806,
+        "2": 76,
+        "3+": 5
+      },
+      "burst": {
+        "75%+": 802,
+        "50-75%": 80,
+        "25-50%": 5
+      },
+      "detached": {
+        "50%+": 670,
+        "none": 212,
+        "<50%": 5
+      },
+      "duration": {
+        "<30 s": 802,
+        "2 min+": 15,
+        "30 s-2 min": 70
+      },
+      "outage": {
+        "listed": 210,
+        "not listed": 677
+      },
+      "location": {
+        "in place": 784,
+        "moved": 103
+      }
+    }
+  }
+}

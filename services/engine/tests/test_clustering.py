@@ -108,3 +108,22 @@ def test_result_does_not_depend_on_event_order():
 def test_duplicate_msisdn_in_topology_is_rejected():
     with pytest.raises(ValueError, match="duplicate msisdn"):
         Topology([METERS[0], METERS[0]])
+
+
+def test_a_power_cut_is_split_from_a_meter_dying_next_door():
+    from test_pipeline import NOW, TOPOLOGY, power_outage_on, silent
+
+    # T5 loses power; at the same moment one meter on T6 (same suburb) dies with no last gasp.
+    events = [*power_outage_on("T5"), silent("T6-M01", 395, 7)]
+    glued = cluster_silent_meters(events, TOPOLOGY, NOW)
+    split = cluster_silent_meters(events, TOPOLOGY, NOW, split_bursts=True)
+    assert len(glued) == 1  # the suburb rule links them (v1, v2)
+    assert sorted(c.size for c in split) == [1, 20]
+    assert next(c for c in split if c.size == 1).members[0].meter.meter_id == "T6-M01"
+
+
+def test_a_network_outage_is_not_split():
+    from test_pipeline import NOW, TOPOLOGY, network_outage_in_carlton
+
+    events = network_outage_in_carlton()  # timeouts only: no burst of last gasps
+    assert len(cluster_silent_meters(events, TOPOLOGY, NOW, split_bursts=True)) == 1

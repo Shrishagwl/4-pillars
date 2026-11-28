@@ -105,6 +105,10 @@ class NaiveBayes:
     bucket_counts: dict[Cause, dict[str, dict[str, int]]]
     dropped: tuple[str, ...] = ()
     alpha: float = 1.0  # the smoothing amount added to every count
+    # Naive Bayes multiplies clues as if they were independent, so it tends to be too sure of
+    # itself. Dividing the log-scores by a temperature above 1 softens that; fit_temperature
+    # picks it on separate runs so that "80% sure" really is right about 80% of the time.
+    temperature: float = 1.0
 
     @classmethod
     def fit(
@@ -159,9 +163,34 @@ class NaiveBayes:
         # Back from logs to probabilities that add up to 1. Subtracting the biggest first
         # keeps exp() away from numbers too small to represent.
         top = max(log_scores.values())
-        scores = {cause: math.exp(value - top) for cause, value in log_scores.items()}
+        scores = {
+            cause: math.exp((value - top) / self.temperature) for cause, value in log_scores.items()
+        }
         total = sum(scores.values())
         return {cause: score / total for cause, score in scores.items()}
+
+    def with_temperature(self, temperature: float) -> "NaiveBayes":
+        return NaiveBayes(
+            self.cause_counts, self.bucket_counts, self.dropped, self.alpha, temperature
+        )
+
+    def fit_temperature(
+        self, examples: Iterable[tuple[Clues, Cause]], grid: Iterable[float] | None = None
+    ) -> "NaiveBayes":
+        """The temperature with the lowest Brier score on `examples` (runs not used to count)."""
+        examples = list(examples)
+        if not examples:
+            raise ValueError("need examples to fit a temperature")
+        grid = list(grid or [round(0.5 + 0.25 * i, 2) for i in range(31)])  # 0.5 to 8
+
+        def brier(model: "NaiveBayes") -> float:
+            total = 0.0
+            for clues, truth in examples:
+                p = model.probabilities(clues)
+                total += sum((p[c] - (1.0 if c is truth else 0.0)) ** 2 for c in Cause)
+            return total / len(examples)
+
+        return min((self.with_temperature(t) for t in grid), key=brier)
 
     def score(self, clues: Clues) -> RuleResult:
         """Same shape as the v1 rules return, so the rest of the engine does not care which
@@ -190,6 +219,7 @@ class NaiveBayes:
         return json.dumps(
             {
                 "alpha": self.alpha,
+                "temperature": self.temperature,
                 "dropped": list(self.dropped),
                 "cause_counts": {cause.value: n for cause, n in self.cause_counts.items()},
                 "bucket_counts": {
@@ -207,10 +237,11 @@ class NaiveBayes:
             bucket_counts={Cause(name): per for name, per in data["bucket_counts"].items()},
             dropped=tuple(data["dropped"]),
             alpha=data["alpha"],
+            temperature=data.get("temperature", 1.0),
         )
 
     def save(self, path: Path) -> None:
-        path.write_text(self.to_json() + "\n", encoding="utf-8")
+        path.write_text(self.to_json() + "\n", encoding="utf-8", newline="\n")
 
     @classmethod
     def load(cls, path: Path) -> "NaiveBayes":

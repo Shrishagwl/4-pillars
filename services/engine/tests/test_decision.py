@@ -3,7 +3,14 @@ import json
 import pytest
 
 from engine.contracts import Action, Cause
-from engine.decision import RIGHT_ACTION, Costs, choose_action, expected_cost, load_costs
+from engine.decision import (
+    RIGHT_ACTION,
+    Costs,
+    choose_action,
+    expected_cost,
+    hold_lone_meters,
+    load_costs,
+)
 
 # Fixed, round numbers so the arithmetic in these tests is easy to check by hand. The real
 # defaults (docs/decision-costs.md) live in decision.py and can change without breaking these.
@@ -93,3 +100,27 @@ def test_real_costs_still_pick_the_matching_action_when_confident():
     # With the researched defaults, a 90% sure verdict on a 40-meter cluster still acts on it.
     for cause, action in RIGHT_ACTION.items():
         assert choose_action(sure_of(cause, 0.9), meters=40).action is action
+
+
+def test_a_lone_new_meter_is_held_before_a_visit():
+    tech = choose_action(sure_of(Cause.METER_FAULT, 0.9), 1)
+    assert tech.action is Action.DISPATCH_METER_TECH
+    held = hold_lone_meters(tech, size=1, age_s=120, moved=False, hold_s=900)
+    assert held.action is Action.HOLD_AND_RECHECK
+    assert "wait 13 more min" in held.reason
+    # Not held: old enough, too big, the SIM moved, or no hold configured.
+    assert hold_lone_meters(tech, 1, 900, False, 900).action is Action.DISPATCH_METER_TECH
+    assert hold_lone_meters(tech, 4, 60, False, 900).action is Action.DISPATCH_METER_TECH
+    assert hold_lone_meters(tech, 1, 60, True, 900).action is Action.DISPATCH_METER_TECH
+    assert hold_lone_meters(tech, 1, 60, False, None).action is Action.DISPATCH_METER_TECH
+    # Only visits are held: a power crew or waiting for the network goes ahead.
+    crew = choose_action(sure_of(Cause.POWER, 0.9), 2)
+    assert hold_lone_meters(crew, 2, 60, False, 900).action is crew.action
+
+
+def test_a_hold_costs_only_the_delay_share():
+    costs = Costs()
+    assert costs.cost(Action.HOLD_AND_RECHECK, Cause.METER_FAULT, 1) == pytest.approx(
+        costs.review_delay_share * costs.meter_left_broken
+    )
+    assert costs.cost(Action.HOLD_AND_RECHECK, Cause.NETWORK, 1) == 0

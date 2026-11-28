@@ -19,9 +19,9 @@ def test_run_command_writes_the_results(tmp_path, capsys):
 
     assert (tmp_path / "runs.csv").exists()
     assert (tmp_path / "summary.md").exists()
-    assert (tmp_path / "model.json").exists()
+    assert (tmp_path / "model-v3.json").exists()
     printed = capsys.readouterr().out
-    assert "| engine-v1 |" in printed and "| engine-v2 |" in printed
+    assert "| engine-v1 |" in printed and "| engine-v3 |" in printed
 
 
 def test_sensitivity_default_is_smaller_because_it_runs_many_settings():

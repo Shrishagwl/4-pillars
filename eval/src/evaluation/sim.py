@@ -60,6 +60,9 @@ class SimSettings:
     stale_outage_rate: float = 0.25
     # Tamper: chance that Location Verification notices the SIM has moved once it is back.
     tamper_detect_rate: float = 0.9
+    # Location Verification: chance it gets a fresh fix of a SIM that is back online at its
+    # meter's address (the same 90% as noticing a moved SIM; no public figure, see #23).
+    location_fix_rate: float = 0.9
 
 
 @dataclass(frozen=True)
@@ -96,6 +99,9 @@ class Run:
     listings: tuple[Listing, ...]
     moves: dict[str, datetime]  # msisdn -> when Location Verification starts saying FALSE
     restores: dict[str, datetime]  # msisdn -> when a dropout came back
+    # msisdn -> from when Location Verification can find the SIM at home again (a dropout that
+    # came back and got a fresh fix). Today's API: no restore event, but LV can see this.
+    reachable: dict[str, datetime]
     start: datetime
     end: datetime
 
@@ -109,6 +115,9 @@ class Run:
         return {
             msisdn for entry in self.listings if entry.listed_at <= when for msisdn in entry.msisdns
         }
+
+    def reachable_at(self, when: datetime) -> dict[str, datetime]:
+        return {msisdn: at for msisdn, at in self.reachable.items() if at <= when}
 
     def moved_msisdns_at(self, when: datetime) -> set[str]:
         return {msisdn for msisdn, moved_at in self.moves.items() if moved_at <= when}
@@ -215,6 +224,13 @@ def _to_run(
         if rng.random() < settings.tamper_detect_rate
     }
     restores = {d.msisdn: d.back_at for d in result.background if d.back_at is not None}
+    # Its own generator, so adding this left every other random draw exactly as it was.
+    lv_rng = random.Random(f"lv:{kind}:{seed}")
+    reachable = {
+        msisdn: back_at
+        for msisdn, back_at in sorted(restores.items())
+        if lv_rng.random() < settings.location_fix_rate
+    }
 
     events = tuple(
         MeterSilentEvent(
@@ -242,6 +258,7 @@ def _to_run(
         listings=tuple(sorted(listings, key=lambda entry: entry.listed_at)),
         moves=moves,
         restores=restores,
+        reachable=reachable,
         start=start,
         end=end,
     )

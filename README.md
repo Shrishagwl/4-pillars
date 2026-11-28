@@ -44,7 +44,9 @@ the dashboard remains on Firebase Hosting. Pub/Sub publishing is still tracked i
 | [engine](services/engine) | Python, FastAPI | 8084 | Clusters silent meters, scores causes, picks an action, explains why |
 | [twin](services/twin) | Python, FastAPI | 8085 | Digital twin: grid, network, meters, fault injection, ground truth |
 | [dashboard](apps/dashboard) | React, TypeScript, Vite | 5173 dev / 3000 in Compose | Map, verdicts, evidence, scenario controls |
-| [eval](eval) | Python | offline | Seeded batch runs, baselines, metrics, ablations |
+| [eval](eval) | Python | offline | Seeded batch runs, baselines, metrics, ablations, the held-out check |
+
+How the engine decides, and the numbers behind it: [docs/engine-v3.md](docs/engine-v3.md) and [eval/README.md](eval/README.md). Where the twin's settings come from: [docs/twin-calibration.md](docs/twin-calibration.md).
 
 Shared request and response schemas for the Telstra APIs and our own events are in [packages/contracts](packages/contracts) (TypeScript) and [engine/contracts.py](services/engine/src/engine/contracts.py) (Python). Notes on the Telstra APIs are in [docs/telstra-apis.md](docs/telstra-apis.md).
 
@@ -59,6 +61,23 @@ docker compose up --build
 ```
 
 Then check http://localhost:8081/health (and 8082 to 8085), and open the dashboard at http://localhost:3000.
+
+### Run a demo
+
+The stack starts empty. Ask the twin to break something and watch the dashboard (no refresh needed):
+
+```bash
+curl -X POST localhost:8085/faults -H "content-type: application/json" -d '{"kind": "power"}'
+```
+
+`kind` is `power`, `network`, `meter` or `tamper`; add `"seed": 3` for a different transformer, suburb or
+meter, and `"blips_per_hour": 20` for a noisy day. Each call also registers the twin's 1,730 meters with
+ingest-api and telstra-fake. `GET localhost:8085/scenarios/current` shows progress and the answer key, and
+`POST localhost:8085/scenarios` with `{"name": "network-outage"}` plays one of the files in
+[services/twin/scenarios](services/twin/scenarios). A power cut shows up within a minute; a network outage once Telstra
+"lists" it; a single silent meter waits 15 minutes before anyone is sent (see [docs/engine-v3.md](docs/engine-v3.md)).
+
+On Windows PowerShell use `curl.exe` and escape the quotes, or `Invoke-RestMethod -Method Post -Uri http://localhost:8085/faults -ContentType application/json -Body '{"kind":"power"}'`.
 
 Work on one TypeScript service:
 

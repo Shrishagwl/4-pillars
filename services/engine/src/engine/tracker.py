@@ -8,7 +8,7 @@ keeps a history line every time the cause, the action or the confidence changes.
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from .clustering import DEFAULT_WINDOW
 from .contracts import Action, Cause, MeterSilentEvent, Verdict
@@ -17,6 +17,10 @@ from .evidence import to_verdict
 from .pipeline import Assessment, Scorer, Signals, assess, assess_cluster
 from .rules import score_v1
 from .topology import Topology
+
+# How long an incident whose meters are still dark stays open after they age out of the
+# 15-minute window (engine v3). Long enough for a moved SIM to show up (5-30 min in the twin).
+DEFAULT_LINGER = timedelta(minutes=45)
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,7 +80,14 @@ class IncidentTracker:
         topology: Topology,
         scorer: Scorer = score_v1,
         costs: Costs = DEFAULT_COSTS,
+        hold_s: float | None = None,
+        linger: timedelta | None = None,
+        split_bursts: bool = False,
     ) -> None:
+        self._split_bursts = split_bursts
+        self._hold_s = hold_s
+        # None = close an incident as soon as its meters age out of the window (v1, v2).
+        self._linger = linger
         self._topology = topology
         self._scorer = scorer
         self._costs = costs
@@ -98,6 +109,8 @@ class IncidentTracker:
             signals=signals or Signals(),
             scorer=self._scorer,
             costs=self._costs,
+            hold_s=self._hold_s,
+            split_bursts=self._split_bursts,
         )
 
         still_open: list[Incident] = []
@@ -118,7 +131,13 @@ class IncidentTracker:
                     # Keep the whole cluster, but still listen to the APIs: a tamper's SIM
                     # can turn up somewhere else long after the meter went quiet.
                     assessment = assess_cluster(
-                        old.cluster, self._topology, signals or Signals(), self._scorer, self._costs
+                        old.cluster,
+                        self._topology,
+                        signals or Signals(),
+                        self._scorer,
+                        self._costs,
+                        now=now,
+                        hold_s=self._hold_s,
                     )
                 incident.assessment = assessment
                 if self._verdict_changed(old, assessment):
@@ -128,10 +147,38 @@ class IncidentTracker:
         # Whatever was open and no longer shows up has aged out of the 15-minute window
         # (or its meters came back).
         for incident in unclaimed:
+            if self._still_dark(incident, now, signals):
+                # Its meters are still silent, they just went quiet over 15 minutes ago. Keep it
+                # open and keep listening: a tampered SIM can turn up elsewhere 5-30 minutes
+                # after the meter was unplugged.
+                old = incident.assessment
+                incident.assessment = assess_cluster(
+                    old.cluster,
+                    self._topology,
+                    signals or Signals(),
+                    self._scorer,
+                    self._costs,
+                    now=now,
+                    hold_s=self._hold_s,
+                )
+                if self._verdict_changed(old, incident.assessment):
+                    self._record(incident, now, explain_change(old, incident.assessment))
+                still_open.append(incident)
+                continue
             incident.closed_at = now
             self.closed.append(incident)
         self.open = still_open
         return still_open
+
+    def _still_dark(self, incident: Incident, now: datetime, signals: Signals | None) -> bool:
+        """True when none of the incident's meters came back and it is younger than `linger`."""
+        if self._linger is None or now - incident.opened_at > self._linger:
+            return False
+        restored = (signals.restored if signals else None) or {}
+        return not any(
+            (back := restored.get(m.meter.msisdn)) is not None and back >= m.silent_at
+            for m in incident.assessment.cluster.members
+        )
 
     @staticmethod
     def _winding_down(old: Assessment, meter_ids: set[str], now: datetime) -> bool:

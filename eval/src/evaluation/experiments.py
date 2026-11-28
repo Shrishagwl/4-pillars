@@ -21,7 +21,7 @@ from .metrics import summarise_by_system
 from .runner import DEFAULT_SEEDS, run_batch
 from .sim import SimSettings
 from .systems import B0, Baseline, EngineSystem
-from .training import train_v2, v2_system
+from .training import train_v2, train_v3, v2_system, v3_system
 
 SENSITIVITY_GRID: dict[str, tuple[float, ...]] = {
     "last_gasp_rate": (0.0, 0.25, 0.5, 0.7, 0.9, 1.0),
@@ -50,11 +50,12 @@ def _rows(labels: dict, systems, seeds: Iterable[int], settings: SimSettings | N
 
 
 def ablations(seeds: Iterable[int] = DEFAULT_SEEDS) -> list[dict]:
+    """Engine v3 with one clue removed at a time (the model is retrained without it)."""
     seeds = tuple(seeds)
-    rows = _rows({"variant": "all clues"}, [v2_system(train_v2())], seeds)
+    rows = _rows({"variant": "all clues"}, [v3_system(train_v3())], seeds)
     for feature in FEATURES:
-        model = train_v2(drop=(feature,))
-        rows += _rows({"variant": f"without {feature}"}, [v2_system(model)], seeds)
+        model = train_v3(drop=(feature,))
+        rows += _rows({"variant": f"without {feature}"}, [v3_system(model)], seeds)
     return rows
 
 
@@ -81,10 +82,10 @@ def api_improvements(seeds: Iterable[int] = DEFAULT_SEEDS) -> list[dict]:
 
 
 def sensitivity(seeds: Iterable[int] = range(20)) -> list[dict]:
-    """The v2 model is trained once on the default settings and then tested on changed ones,
+    """The v3 model is trained once on the default settings and then tested on changed ones,
     which is the honest test: the real world will not match what we trained on."""
     seeds = tuple(seeds)
-    systems = [EngineSystem(), v2_system(train_v2()), B0]
+    systems = [EngineSystem(), v3_system(train_v3()), B0]
     rows = []
     for parameter, values in SENSITIVITY_GRID.items():
         for value in values:
