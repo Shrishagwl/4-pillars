@@ -19,12 +19,12 @@
       "accuracy": 0.965,
       "macro_f1": 0.9651783337636319,
       "jaccard": 0.9520610025020502,
-      "median_seconds_to_correct": 150.0,
+      "median_seconds_to_correct": 180.0,
       "never_correct": 0.03500000000000003,
       "false_dispatches_per_run": 1.75,
-      "cost_per_run": 1133.65,
+      "cost_per_run": 1133.75,
       "api_calls_per_run": 43.205,
-      "brier": 0.05752480438412858
+      "brier": 0.058791749419273925
     },
     {
       "system": "engine-v3",
@@ -32,12 +32,12 @@
       "accuracy": 0.975,
       "macro_f1": 0.9775506158054023,
       "jaccard": 0.9761096625850091,
-      "median_seconds_to_correct": 150.0,
+      "median_seconds_to_correct": 180.0,
       "never_correct": 0.020000000000000018,
       "false_dispatches_per_run": 0.135,
       "cost_per_run": 83.075,
       "api_calls_per_run": 49.225,
-      "brier": 0.053646145166573664
+      "brier": 0.05402759683484975
     },
     {
       "system": "B0",

@@ -54,7 +54,7 @@ right verdict and the baselines: `results/holdout.md`.
 | Fault | Layout 42 | Layout 9001 | Layout 31337 |
 |---|---|---|---|
 | Power | 100% (100-100) | 100% (100-100) | 100% (100-100) |
-| Network | 96% (94-98) | 100% (100-100) | 98% (96-100) |
+| Network | 94% (91-98) | 98% (95-100) | 94% (90-97) |
 | Meter fault | 98% (96-100) | 100% (100-100) | 99% (98-100) |
 | Tamper | 96% (93-98) | 97% (94-99) | 96% (94-99) |
 
@@ -63,37 +63,37 @@ right verdict and the baselines: `results/holdout.md`.
 | System | Layout 42 | Layout 9001 | Layout 31337 |
 |---|---|---|---|
 | engine-v1 accuracy | 78% (75-80) | 79% (76-81) | 79% (76-81) |
-| engine-v2 accuracy | 93% (91-95) | 94% (93-96) | 94% (92-95) |
-| **engine-v3 accuracy** | **98% (97-99)** | **99% (99-100)** | **98% (98-99)** |
+| engine-v2 accuracy | 92% (90-94) | 94% (92-96) | 92% (90-94) |
+| **engine-v3 accuracy** | **97% (96-98)** | **99% (98-99)** | **97% (96-98)** |
 | engine-v1 cost / run | $115 ($101-130) | $123 ($108-140) | $117 ($101-135) |
-| engine-v2 cost / run | $1,121 ($1,068-1,173) | $1,144 ($1,088-1,201) | $1,134 ($1,075-1,190) |
-| **engine-v3 cost / run** | **$72 ($57-87)** | **$65 ($52-80)** | **$56 ($44-69)** |
-| engine-v3 wasted visits / run | 0.12 (0.09-0.14) | 0.10 (0.08-0.12) | 0.09 (0.07-0.11) |
+| engine-v2 cost / run | $1,121 ($1,068-1,173) | $1,146 ($1,090-1,204) | $1,135 ($1,076-1,192) |
+| **engine-v3 cost / run** | **$75 ($61-90)** | **$70 ($57-85)** | **$63 ($50-76)** |
+| engine-v3 wasted visits / run | 0.12 (0.10-0.14) | 0.11 (0.09-0.13) | 0.10 (0.08-0.12) |
 | B0 / B1 accuracy | 25% / 31% | 25% / 31% | 25% / 32% |
 
-- Every fault type is at 96% or better on every layout, and cost is below v1's (and below the
+- Every fault type is at 94% or better on every layout, and cost is below v1's (and below the
   $89 target) on all three. The layouts agree: on any fault type the layouts are within 4
-  points of each other (network 96-100%, the widest spread).
+  points of each other (network 94-98%, the widest spread and the weakest type).
 - v1's weak spots were tampers (43-44%) and meter faults (72-73%); v2's was cost (1.7 wasted
   visits per run) and tampers (82-83%).
 - **Speed**: a power cut is called right in a median of 30 s (90th percentile 30 s), a network
-  outage in 150 s (180 s), a meter fault in 210 s (270 s). Tampers are called in a median of
+  outage in 180 s (180 s), a meter fault in 210 s (270 s). Tampers are called in a median of
   60 s but the 90th percentile is 24-25 minutes: when the unplugged meter sends no last gasp,
   the engine has to wait until Location Verification sees the SIM somewhere else.
-- **Stuck on a wrong verdict**: 0-3.5% of runs per fault type (never for power). For tampers
-  these are meters that sent no last gasp and whose SIM was never seen moving, which look
-  exactly like a meter fault.
-- **Reliability** (final verdicts, all held-out layouts): "about 78% sure" was right 97% of the
-  time (604 runs), "over 90%" was right 100% (1,767 runs); the few verdicts under 70% (12 runs)
-  were mostly wrong, which is what low confidence should mean. As on development runs, the lone-
-  meter group is under-confident.
+- **Stuck on a wrong verdict**: 0-5.5% of runs per fault type (never for power; network is the
+  highest at 2.5-5.5%). For tampers these are meters that sent no last gasp and whose SIM was
+  never seen moving, which look exactly like a meter fault.
+- **Reliability** (final verdicts, all held-out layouts): "about 78% sure" was right 94% of the
+  time (620 runs), "over 90%" was right 100% (1,750 runs); the few verdicts under 70% (13 runs)
+  were mostly wrong, which is what low confidence should mean. The lone-meter group ("about
+  78%") is under-confident, which is the safe direction.
 
 ## Development results (seeds 0-49 on layout 42, `results/summary.md`)
 
 | System | Accuracy | Wasted visits / run | Cost / run | Brier |
 |---|---|---|---|---|
 | engine-v1 | 83% | 0.00 | $85 | 0.342 |
-| engine-v2 | 96% | 1.75 | $1,134 | 0.058 |
+| engine-v2 | 96% | 1.75 | $1,134 | 0.059 |
 | engine-v3 | 98% | 0.14 | $83 | 0.054 |
 | B0 | 25% | 3.75 | $2,988 | 1.500 |
 | B1 | 26% | 3.00 | $2,542 | 1.470 |
@@ -107,8 +107,9 @@ now sits on real suburbs (#26) and uses calibrated settings (#23).
 - **Ablations** (`results/ablations.md`, v3 with one clue removed and the model retrained): the
   last-gasp clue matters most (98% to 74% without it), then Location Verification (to 88%).
   Removing size, worst transformer, spread, burst or duration leaves accuracy at 98% and cost
-  $3 lower ($80 vs $83). That is one technician visit in 200 runs, i.e. noise; those clues
-  overlap with each other. Without the last-gasp clue cost looks lower ($46) only because the
+  within $3 of the full model ($80-86 vs $83). That is about one technician visit in 200 runs,
+  i.e. noise; those clues overlap with each other. Without the last-gasp clue cost looks lower
+  ($49) only because the
   engine falls back to manual review, which the cost table prices cheaply, while getting a
   quarter of the runs wrong. So no clue truly improves the results by being removed.
 - **Proposed API changes** (`results/api_improvements.md`, v1 and v2): exact outage areas take
@@ -116,18 +117,22 @@ now sits on real suburbs (#26) and uses calibrated settings (#23).
   because v2 sends someone before the meter comes back; knowing it came back only pays off if
   the engine waits, which is what v3's hold does with today's API.
 - **Sensitivity** (`results/sensitivity.md`, v3 trained once on the defaults, 20 seeds per
-  setting): v3 stays at 94-98% for a last-gasp share from 0.25 to 1.0, 98-99% for detection
+  setting): v3 stays at 94-98% for a last-gasp share from 0.25 to 1.0, 98% for detection
   delays from 30 s to 10 min and Outage API delays from 0 to 30 min. It drops in two places, both
   far from the defaults: with no last gasps at all (72%), and at 60 background dropouts an hour
-  (72%, $981 per run, because 10% of returning SIMs don't get a fresh Location Verification fix
-  and get a visit). At 15 dropouts an hour it is still 99% but $265 per run.
+  (72%, $1,143 per run, because 10% of returning SIMs don't get a fresh Location Verification
+  fix and get a visit). At 15 dropouts an hour it is still 96% but $281 per run.
 - **Stress cases** (`tests/test_stress.py`): two faults at once next to each other, a power cut
   inside a suburb with a network outage, a five-transformer outage, a tampered meter on a noisy
   day (3 seeds), and duplicated, shuffled events. v3 gets every fault right in all of them.
-- **Calibration**: over every 30-second snapshot of the development runs, v3's "about 78% sure"
-  was right 83% of the time and "over 90%" was right 100% of the time. Its final verdicts are a
-  bit under-confident for lone meters ("about 75%" right 96% of the time). See
-  [docs/engine-v3.md](../docs/engine-v3.md).
+- **Calibration**: see the held-out reliability above (current), and
+  [docs/engine-v3.md](../docs/engine-v3.md) for how confidence is produced.
+- **"Not checked" is not evidence** (#NNN): when the engine didn't ask a Telstra API (the gateway
+  was down, or Location Verification isn't asked for groups of 4 or more meters), that clue is
+  now left out instead of scored as a value. Scoring it leaked group size into the model and made
+  four unrelated dropouts on a noisy day look like a 100%-sure network outage. Held-out results
+  before the change were 98% / 99% / 98% accuracy and $72 / $65 / $56 per run; network was the
+  type that relied on the leak (96% / 100% / 98% before, 94% / 98% / 94% now).
 - **Live vs library**: the same four scenarios (power, network, meter fault, tamper) played
   through the running services (twin -> telstra-fake -> ingest-api -> engine) gave the same
   verdict as the library run for all four (`results/live_vs_library.md`, `pillars-eval live`,
