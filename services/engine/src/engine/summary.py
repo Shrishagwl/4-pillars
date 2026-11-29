@@ -27,16 +27,18 @@ CAUSE_WORDS = {
     Cause.METER_FAULT: "a faulty meter",
     Cause.TAMPER: "possible tampering with a meter",
 }
+# The engine recommends; the operator acts (the dashboard's button does the sending). So the
+# summary says what is recommended, never that someone "has been sent".
 ACTION_WORDS = {
-    Action.DISPATCH_POWER_CREW: "A power crew has been sent.",
-    Action.WAIT_FOR_NETWORK: "No one has been sent; the meters should reconnect when the "
-    "network is back.",
-    Action.DISPATCH_METER_TECH: "A meter technician has been sent.",
-    Action.INVESTIGATE_TAMPER: "The meter has been flagged for a tamper investigation.",
-    Action.HOLD_AND_RECHECK: "No one has been sent yet: a lone meter that drops off often "
+    Action.DISPATCH_POWER_CREW: "Recommended: send a power crew.",
+    Action.WAIT_FOR_NETWORK: "Recommended: don't send anyone; the meters should reconnect when "
+    "Telstra's network is back.",
+    Action.DISPATCH_METER_TECH: "Recommended: send a meter technician.",
+    Action.INVESTIGATE_TAMPER: "Recommended: pass it to revenue protection to investigate.",
+    Action.HOLD_AND_RECHECK: "No one needs to go yet: a lone meter that drops off often "
     "comes back, so the engine is waiting a few minutes and will check again.",
-    Action.MANUAL_REVIEW: "The engine is not sure enough to act, so an operator needs to "
-    "review it.",
+    Action.MANUAL_REVIEW: "The engine is not sure enough to recommend an action, so an operator "
+    "needs to review it.",
 }
 
 
@@ -80,8 +82,10 @@ Evidence the engine used:
 
 Write two things, using only the facts above:
 1. "summary": two or three plain sentences for the control-room operator saying what
-   happened, why the engine thinks so, and what is being done.
-2. "notice": one or two sentences for affected customers. Use an empty string unless the
+   happened, why the engine thinks so, and what the engine recommends (the operator decides;
+   never say anyone has already been sent).
+2. "notice": a draft of one or two sentences for affected customers, to send once a crew is
+   on the way. Use an empty string unless the
    cause is POWER, because customers do not need a message about the other causes.
 
 Reply with JSON only, in this shape: {{"summary": "...", "notice": "..."}}"""
