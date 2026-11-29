@@ -31,6 +31,10 @@ export async function buildApp(config: Config, opts: BuildOptions = {}) {
   }).withTypeProvider<TypeBoxTypeProvider>();
 
   await app.register(healthRoutes, { service: config.serviceName, version: config.version });
+  // When Postgres restarts it ends every idle connection. pg reports that as an 'error' event on
+  // the pool, and an 'error' event nobody listens to crashes Node, which took ingest-api down
+  // with it. Log it instead: the pool drops the dead connection and opens a new one next query.
+  opts.db?.on('error', (err) => app.log.warn({ err: String(err) }, 'database connection dropped'));
   const store = opts.db ? new IngestStore(opts.db) : undefined;
   const publisher = opts.publisher ?? publisherFromEnv(config);
   app.log.info({ publisher: publisher?.kind ?? 'none' }, 'event hand-off');

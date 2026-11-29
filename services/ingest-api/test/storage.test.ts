@@ -30,6 +30,14 @@ describe.skipIf(!url)('ingest-api with a database', () => {
     await pool?.end();
   });
 
+  it('a dropped database connection is logged, not a crash', async () => {
+    // Postgres restarting ends idle connections; pg emits 'error' on the pool. With no listener
+    // that throws and kills the process.
+    expect(() => pool.emit('error', new Error('terminating connection'))).not.toThrow();
+    const res = await app.inject({ method: 'GET', url: '/health' });
+    expect(res.statusCode).toBe(200);
+  });
+
   it('stores a LoC callback and answers 202', async () => {
     const res = await app.inject({
       method: 'POST',

@@ -1,6 +1,8 @@
 """Reads and writes for the engine schema: events, incidents and verdicts."""
 
 import json
+import logging
+from collections.abc import Callable
 from datetime import datetime
 
 import psycopg
@@ -8,33 +10,67 @@ from psycopg.types.json import Jsonb
 
 from .contracts import MeterSilentEvent, Verdict, reason_group
 
+log = logging.getLogger(__name__)
+
 
 class EngineStore:
-    def __init__(self, conn: psycopg.Connection) -> None:
+    def __init__(
+        self,
+        conn: psycopg.Connection,
+        reconnect: Callable[[], psycopg.Connection] | None = None,
+    ) -> None:
         self._conn = conn
+        self._reconnect = reconnect
         conn.autocommit = True
+
+    def _db(self) -> psycopg.Connection:
+        """The connection, opened again if the database dropped it (a restart, a failover).
+
+        Without this one dropped connection broke every query until the engine was restarted.
+        The query that hit the dropped connection still fails; the next one reconnects.
+        """
+        if self._conn.closed and self._reconnect is not None:
+            log.warning("database connection was closed, reconnecting")
+            self._conn = self._reconnect()
+            self._conn.autocommit = True
+        return self._conn
 
     def add_events(self, events: list[MeterSilentEvent]) -> list[MeterSilentEvent]:
         """Store events; returns the ones that were new (repeats are dropped by the database)."""
         new = []
         for e in events:
-            row = self._conn.execute(
-                """INSERT INTO engine.events
+            row = (
+                self._db()
+                .execute(
+                    """INSERT INTO engine.events
                        (event_id, subscription_id, msisdn, reason_code, event_time, received_at)
                    VALUES (%s, %s, %s, %s, %s, %s)
                    ON CONFLICT DO NOTHING RETURNING event_id""",
-                (e.eventId, e.subscriptionId, e.msisdn, e.reasonCode, e.eventTime, e.receivedAt),
-            ).fetchone()
+                    (
+                        e.eventId,
+                        e.subscriptionId,
+                        e.msisdn,
+                        e.reasonCode,
+                        e.eventTime,
+                        e.receivedAt,
+                    ),
+                )
+                .fetchone()
+            )
             if row:
                 new.append(e)
         return new
 
     def events_since(self, since: datetime) -> list[MeterSilentEvent]:
-        rows = self._conn.execute(
-            """SELECT event_id, subscription_id, msisdn, reason_code, event_time, received_at
+        rows = (
+            self._db()
+            .execute(
+                """SELECT event_id, subscription_id, msisdn, reason_code, event_time, received_at
                FROM engine.events WHERE event_time >= %s ORDER BY event_time""",
-            (since,),
-        ).fetchall()
+                (since,),
+            )
+            .fetchall()
+        )
         return [
             MeterSilentEvent(
                 eventId=str(r[0]),
@@ -50,15 +86,21 @@ class EngineStore:
 
     def open_incidents(self) -> dict[str, frozenset[str]]:
         """incident_id -> meter ids, for incidents not closed yet."""
-        rows = self._conn.execute(
-            "SELECT incident_id, meter_ids FROM engine.incidents WHERE closed_at IS NULL"
-        ).fetchall()
+        rows = (
+            self._db()
+            .execute("SELECT incident_id, meter_ids FROM engine.incidents WHERE closed_at IS NULL")
+            .fetchall()
+        )
         return {r[0]: frozenset(r[1]) for r in rows}
 
     def highest_incident_number(self) -> int:
-        row = self._conn.execute(
-            """SELECT max(substring(incident_id FROM '[0-9]+$')::int) FROM engine.incidents"""
-        ).fetchone()
+        row = (
+            self._db()
+            .execute(
+                """SELECT max(substring(incident_id FROM '[0-9]+$')::int) FROM engine.incidents"""
+            )
+            .fetchone()
+        )
         return row[0] or 0
 
     def save_incident(
@@ -71,7 +113,7 @@ class EngineStore:
         transformer_ids: list[str],
         suburbs: list[str],
     ) -> None:
-        self._conn.execute(
+        self._db().execute(
             """INSERT INTO engine.incidents
                    (incident_id, opened_at, updated_at, closed_at,
                     meter_ids, transformer_ids, suburbs)
@@ -86,14 +128,14 @@ class EngineStore:
     def close_incident(
         self, incident_id: str, closed_at: datetime, reason: str | None = None
     ) -> None:
-        self._conn.execute(
+        self._db().execute(
             """UPDATE engine.incidents SET closed_at = %s, updated_at = %s, close_reason = %s
                WHERE incident_id = %s""",
             (closed_at, closed_at, reason, incident_id),
         )
 
     def add_verdict(self, v: Verdict) -> None:
-        self._conn.execute(
+        self._db().execute(
             """INSERT INTO engine.verdicts (incident_id, meter_count, cause, confidence,
                    probabilities, action, evidence, summary, notice, created_at)
                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
@@ -116,18 +158,26 @@ class EngineStore:
     def history(self, incident_id: str) -> dict | None:
         """Everything the engine said about one incident, oldest first: when it opened and closed
         and every verdict (cause, confidence, action, summary). None if there's no such incident."""
-        row = self._conn.execute(
-            """SELECT opened_at, closed_at, close_reason FROM engine.incidents
+        row = (
+            self._db()
+            .execute(
+                """SELECT opened_at, closed_at, close_reason FROM engine.incidents
                WHERE incident_id = %s""",
-            (incident_id,),
-        ).fetchone()
+                (incident_id,),
+            )
+            .fetchone()
+        )
         if row is None:
             return None
-        verdicts = self._conn.execute(
-            """SELECT created_at, cause, confidence, action, meter_count, summary
+        verdicts = (
+            self._db()
+            .execute(
+                """SELECT created_at, cause, confidence, action, meter_count, summary
                FROM engine.verdicts WHERE incident_id = %s ORDER BY id""",
-            (incident_id,),
-        ).fetchall()
+                (incident_id,),
+            )
+            .fetchall()
+        )
         return {
             "incidentId": incident_id,
             "openedAt": row[0].isoformat(),
@@ -151,8 +201,10 @@ class EngineStore:
         joined with the incident row: what the dashboard shows. `firstVerdictAt` is when the
         engine gave its first verdict, so first-quiet -> first-verdict doesn't grow later;
         `firstActionAt` is its first verdict that wasn't "hold and recheck" (None until then)."""
-        rows = self._conn.execute(
-            """SELECT DISTINCT ON (i.incident_id)
+        rows = (
+            self._db()
+            .execute(
+                """SELECT DISTINCT ON (i.incident_id)
                    i.incident_id, i.opened_at, i.updated_at, i.closed_at, i.meter_ids,
                    i.transformer_ids, i.suburbs, v.meter_count, v.cause, v.confidence,
                    v.probabilities, v.action, v.evidence, v.summary, v.notice, v.created_at,
@@ -165,8 +217,10 @@ class EngineStore:
                FROM engine.incidents i JOIN engine.verdicts v USING (incident_id)
                WHERE i.closed_at IS NULL OR i.closed_at >= %s
                ORDER BY i.incident_id, v.id DESC""",
-            (include_closed_since or datetime.max.replace(tzinfo=None),),
-        ).fetchall()
+                (include_closed_since or datetime.max.replace(tzinfo=None),),
+            )
+            .fetchall()
+        )
         keys = [
             "incidentId", "openedAt", "incidentUpdatedAt", "closedAt", "meterIds",
             "transformerIds", "suburbs", "meterCount", "cause", "confidence", "probabilities",

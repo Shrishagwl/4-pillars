@@ -292,6 +292,24 @@ def test_the_close_reason_reaches_the_dashboard_feed(store):
     assert closed["closeReason"].startswith("still silent after 45 minutes")
 
 
+def test_the_store_reconnects_after_the_database_drops_the_connection():
+    # Seen live: restarting Postgres closed the engine's one connection and every query after
+    # that failed ("the connection is closed") until the engine itself was restarted.
+    if not URL:
+        pytest.skip("TEST_DATABASE_URL not set")
+    with psycopg.connect(URL, autocommit=True) as conn:
+        conn.execute("DROP SCHEMA IF EXISTS engine CASCADE")
+        db.migrate(conn)
+    s = EngineStore(psycopg.connect(URL), reconnect=lambda: psycopg.connect(URL))
+    pid = s._conn.info.backend_pid
+    with psycopg.connect(URL, autocommit=True) as admin:
+        admin.execute("SELECT pg_terminate_backend(%s)", (pid,))
+    with pytest.raises(psycopg.OperationalError):
+        s.highest_incident_number()  # this one hits the dead connection
+    assert s.highest_incident_number() == 0  # and this one reconnects
+    s._conn.close()
+
+
 def test_history_lists_every_verdict_oldest_first(store):
     clock = Clock()
     s = service(store=store, clock=clock)
