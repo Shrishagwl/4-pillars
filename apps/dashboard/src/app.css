@@ -408,7 +408,8 @@
 .overview__main {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
+  /* The map is context; the verdict is what people read. Give the reading side the room. */
+  grid-template-columns: minmax(0, 1fr) minmax(480px, 42%);
   gap: 16px;
   min-height: 520px;
 }
@@ -1585,4 +1586,54 @@ fieldset.chips {
   .evaluation__pair {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---------- Bigger text in the Overview's reading column ---------- */
+
+.overview__side {
+  font-size: 15px;
+}
+
+.overview__side .small {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.overview__side .tiny {
+  font-size: 13px;
+}
+
+.overview__side .eyebrow,
+.overview__side .eyebrow--caps {
+  font-size: 14px;
+}
+
+.overview__side .verdict-card__title {
+  font-size: 28px;
+}
+
+.overview__side .verdict-card__verdict {
+  font-size: 22px;
+}
+
+.overview__side .prob-bars__row {
+  grid-template-columns: 96px 1fr 48px;
+  font-size: 15px;
+}
+
+.overview__side .prob-bars__track {
+  height: 8px;
+}
+
+.overview__side .signals,
+.overview__side .signals * {
+  font-size: 14px;
+}
+
+.overview__side .button {
+  font-size: 15px;
+}
+
+.status-line {
+  font-size: 15px;
 }

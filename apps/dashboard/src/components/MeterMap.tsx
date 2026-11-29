@@ -156,7 +156,7 @@ function FitToArea({ area }: { area: Box }) {
       .join(',');
     if (key === fitted.current) return;
     fitted.current = key;
-    map.fitBounds(area, { paddingTopLeft: [8, 64], paddingBottomRight: [8, 8] });
+    map.fitBounds(area, { paddingTopLeft: [8, 64], paddingBottomRight: [8, 8], animate: false });
   }, [map, area]);
   return null;
 }
