@@ -3,10 +3,11 @@ import { CauseMark } from '../components/CauseMark.tsx';
 import { CausePill } from '../components/CausePill.tsx';
 import { EvidenceTimeline } from '../components/EvidenceTimeline.tsx';
 import { Icon } from '../components/Icon.tsx';
+import { IncidentTimeline } from '../components/IncidentTimeline.tsx';
 import { MeterMap } from '../components/MeterMap.tsx';
 import { ProbabilityBars } from '../components/ProbabilityBars.tsx';
 import { RecentlyClosed } from '../components/RecentlyClosed.tsx';
-import type { Cause, ClosedIncident, Incident, Meter } from '../types.ts';
+import type { Action, Cause, ClosedIncident, Incident, Meter } from '../types.ts';
 import {
   ACTION_TEXT,
   actionSentence,
@@ -26,12 +27,21 @@ interface Props {
   selected: Incident | undefined;
   now: number;
   isDone: (incidentId: string) => boolean;
+  doneText: (incident: Incident) => string;
   onSelect: (incidentId: string) => void;
   onAct: (incidentId: string) => void;
+  onOverride: (incidentId: string, action: Action) => void;
   onShowOnMap: (incidentId: string) => void;
 }
 
 type Filter = 'ALL' | Cause;
+
+const OVERRIDE_CHOICES: Action[] = [
+  'DISPATCH_POWER_CREW',
+  'DISPATCH_METER_TECH',
+  'INVESTIGATE_TAMPER',
+  'WAIT_FOR_NETWORK',
+];
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'ALL', label: 'All' },
@@ -159,6 +169,11 @@ function IncidentDetail(props: Props & { incident: Incident }) {
   const review = needsReview(incident);
   const style = review ? REVIEW_STYLE : CAUSE_STYLE[incident.cause];
   const done = props.isDone(incident.incidentId);
+  const doneText = props.doneText(incident);
+  const [overriding, setOverriding] = useState(false);
+  const saved = savedDollars(incident);
+  // The other things an operator can do instead of what the engine recommends.
+  const alternatives = OVERRIDE_CHOICES.filter((a) => a !== incident.action);
   const choice = chooseAction(incident.probabilities, incident.meterCount);
   const holding = incident.action === 'HOLD_AND_RECHECK';
 
@@ -180,9 +195,36 @@ function IncidentDetail(props: Props & { incident: Incident }) {
           </p>
         </div>
         <div className="button-row">
-          <button type="button" className="button button--ghost" disabled title="Coming soon">
-            Override
-          </button>
+          <div className="override">
+            <button
+              type="button"
+              className="button button--ghost"
+              aria-expanded={overriding}
+              disabled={done}
+              onClick={() => setOverriding((open) => !open)}
+            >
+              Override
+            </button>
+            {overriding && !done && (
+              <div className="override__menu card" role="menu">
+                <p className="muted small">Do this instead (saved with the incident):</p>
+                {alternatives.map((action) => (
+                  <button
+                    key={action}
+                    type="button"
+                    role="menuitem"
+                    className="override__item"
+                    onClick={() => {
+                      setOverriding(false);
+                      props.onOverride(incident.incidentId, action);
+                    }}
+                  >
+                    {ACTION_TEXT[action].button}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <button
             type="button"
             className={`button ${holding ? 'button--ghost' : 'button--primary'}`}
@@ -190,7 +232,7 @@ function IncidentDetail(props: Props & { incident: Incident }) {
             disabled={done}
           >
             <Icon name={done ? 'check' : 'zap'} />
-            {done ? ACTION_TEXT[incident.action].done : ACTION_TEXT[incident.action].button}
+            {done ? doneText : ACTION_TEXT[incident.action].button}
           </button>
         </div>
       </div>
@@ -198,22 +240,17 @@ function IncidentDetail(props: Props & { incident: Incident }) {
       <div className="detail__row">
         <article className="card likely-cause">
           <span className="eyebrow eyebrow--caps">Likely cause</span>
-          <div className="likely-cause__big">
-            <span className="likely-cause__percent" style={{ color: style.color }}>
-              {percent(incident.confidence)}
-            </span>
-            <div>
-              <h2 className="likely-cause__name">
-                {CAUSE_STYLE[incident.cause].label}
-                {review && <CausePill incident={incident} />}
-              </h2>
-              <p className="muted small">
-                {review
-                  ? 'Not sure enough to act alone. An operator should check it first.'
-                  : 'Confident enough to recommend an action without a human check.'}
-              </p>
-            </div>
-          </div>
+          <h2 className="likely-cause__name">
+            <CauseMark cause={incident.cause} />
+            {CAUSE_STYLE[incident.cause].label}
+            <span style={{ color: style.color }}>{percent(incident.confidence)}</span>
+            {review && <CausePill incident={incident} />}
+          </h2>
+          <p className="muted small">
+            {review
+              ? 'Below the 60% bar: an operator should check it before anyone is sent.'
+              : 'Over the 60% bar, so the engine recommends an action.'}
+          </p>
           <ProbabilityBars incident={incident} />
         </article>
 
@@ -249,27 +286,21 @@ function IncidentDetail(props: Props & { incident: Incident }) {
                     choice.runnerUp,
                   )}) would cost about ${dollars(choice.runnerUpCost)}.`}
           </p>
-          <div className="action-card__spacer" />
-          <span className="action-card__saved">{dollars(savedDollars(incident))} saved</span>
-          <span className="action-card__note">
-            vs. a technician per silent transformer (expected, same cost model)
-          </span>
-          <button
-            type="button"
-            className="button button--light"
-            onClick={() => props.onAct(incident.incidentId)}
-            disabled={done}
-          >
-            {done
-              ? ACTION_TEXT[incident.action].done
-              : holding
-                ? 'Send a technician now'
-                : `${ACTION_TEXT[incident.action].button} now`}
-          </button>
+          {saved > 0 && (
+            <p className="action-card__saved small">
+              Expected saving <b>{dollars(saved)}</b> against sending a technician to each silent
+              transformer (same cost model).
+            </p>
+          )}
         </article>
 
         <EvidenceTimeline incident={incident} />
       </div>
+
+      <IncidentTimeline
+        incident={incident}
+        refreshKey={`${incident.updatedAt}|${doneText}|${done}`}
+      />
     </section>
   );
 }

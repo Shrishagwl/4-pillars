@@ -7,7 +7,7 @@ import { MeterMap } from '../components/MeterMap.tsx';
 import { OtherIncidents } from '../components/OtherIncidents.tsx';
 import { RecentlyClosed } from '../components/RecentlyClosed.tsx';
 import { VerdictCard } from '../components/VerdictCard.tsx';
-import { CONTROLS_AVAILABLE, isBusy, useTwinStatus } from '../data/twin.ts';
+import { CONTROLS_AVAILABLE, isBusy, scenarioName, useTwinStatus } from '../data/twin.ts';
 import type { ClosedIncident, Incident, Meter } from '../types.ts';
 import { CAUSE_STYLE, CAUSES } from '../utils/causes.ts';
 import { areaName, clockWithZone, count } from '../utils/format.ts';
@@ -20,6 +20,7 @@ interface Props {
   selected: Incident | undefined;
   now: number;
   isDone: (incidentId: string) => boolean;
+  doneText: (incident: Incident) => string;
   onSelect: (incidentId: string) => void;
   onAct: (incidentId: string) => void;
   onOpenDetails: (incidentId: string) => void;
@@ -50,24 +51,17 @@ export function OverviewPage(props: Props) {
           </p>
         </div>
         <div className="page-header__actions">
-          <fieldset className="segmented" aria-label="Data source">
-            <button type="button" className="segmented__item segmented__item--active">
-              Live
-            </button>
-            <button type="button" className="segmented__item" disabled title="Coming soon">
-              Replay
-            </button>
-          </fieldset>
           {isBusy(twinStatus) && (
             <span className="twin-pill small">
-              Twin: {twinStatus?.scenario} · {twinStatus?.sent} of {twinStatus?.total} sent
+              Twin: {scenarioName(twinStatus?.scenario)} · {twinStatus?.sent} of {twinStatus?.total}{' '}
+              sent
             </span>
           )}
           {/* Scenario controls (task 7): the twin breaks something, live. */}
           <div className="fault-anchor">
             <button
               type="button"
-              className="button button--primary"
+              className="button button--ghost"
               disabled={!CONTROLS_AVAILABLE}
               title={
                 CONTROLS_AVAILABLE ? undefined : 'Needs the live backend (VITE_DATA_SOURCE=api)'
@@ -123,6 +117,7 @@ export function OverviewPage(props: Props) {
               incident={selected}
               now={now}
               done={props.isDone(selected.incidentId)}
+              doneText={props.doneText(selected)}
               onAct={() => props.onAct(selected.incidentId)}
               onDetails={() => props.onOpenDetails(selected.incidentId)}
             />

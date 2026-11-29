@@ -55,9 +55,10 @@
   --line: var(--grey-20);
   --primary: var(--sky-60);
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  /* Small corners: an operations tool, not a rounded SaaS template. */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
 
   --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 

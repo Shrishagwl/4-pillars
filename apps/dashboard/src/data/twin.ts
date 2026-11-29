@@ -57,7 +57,21 @@ export const SCENARIO_TEXT: Record<string, { label: string; what: string }> = {
   tamper: { label: 'Tamper', what: 'A meter goes quiet, then its SIM turns up somewhere else' },
   'normal-day': { label: 'Normal day', what: 'No faults, just everyday signal blips' },
   quiet: { label: 'Quiet', what: 'Nothing happens: a baseline' },
+  'storm-night': {
+    label: 'Storm night',
+    what: 'Three transformers trip, a Brunswick cell goes down and two meters fail, on a noisy evening',
+  },
+  // What "Inject fault" plays: one fault, starting now.
+  'live-power': { label: 'Injected power cut', what: '' },
+  'live-network': { label: 'Injected network outage', what: '' },
+  'live-meter': { label: 'Injected meter fault', what: '' },
+  'live-tamper': { label: 'Injected tamper', what: '' },
 };
+
+/** A scenario's name as people say it ("Storm night", "Injected meter fault"). */
+export function scenarioName(name: string | undefined): string {
+  return (name && SCENARIO_TEXT[name]?.label) ?? name ?? '';
+}
 
 // ---------- The demo key ----------
 

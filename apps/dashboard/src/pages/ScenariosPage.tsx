@@ -7,6 +7,7 @@ import {
   isBusy,
   KeyNeeded,
   SCENARIO_TEXT,
+  scenarioName,
   type TwinStatus,
   twin,
   useTwinStatus,
@@ -161,7 +162,8 @@ function RunStatus(props: {
   return (
     <div className="run-status">
       <p>
-        <strong>{status.scenario}</strong> <span className="muted small">seed {status.seed}</span>
+        <strong>{scenarioName(status.scenario)}</strong>{' '}
+        <span className="muted small">seed {status.seed}</span>
         <span className={`run-state run-state--${status.state}`}>{status.state}</span>
       </p>
       <div
@@ -183,7 +185,7 @@ function RunStatus(props: {
           <dt>What the twin broke</dt>
           <dd>
             {CAUSE_STYLE[truth.cause]?.label ?? truth.cause} on {truth.target} (
-            {count(truth.meterIds.length)} meters)
+            {count(truth.meterIds.length)} {truth.meterIds.length === 1 ? 'meter' : 'meters'})
           </dd>
           <dt>What the engine says</dt>
           <dd>

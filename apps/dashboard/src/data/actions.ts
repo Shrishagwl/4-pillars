@@ -12,18 +12,24 @@ import { getDemoKey } from './twin.ts';
 const INGEST_URL = (import.meta.env.VITE_INGEST_URL ?? 'http://localhost:8081').replace(/\/$/, '');
 
 export const UNDO = 'UNDO';
+/** The operator chose a different action than the engine's; the chosen one goes in the note. */
+export const OVERRIDE = 'OVERRIDE';
 
 export type Saved = 'saved' | 'key-needed' | 'failed' | 'local';
 
 /** Record what the operator did. Never throws: the screen already shows it either way. */
-export async function recordAction(incidentId: string, action: string): Promise<Saved> {
+export async function recordAction(
+  incidentId: string,
+  action: string,
+  note?: string,
+): Promise<Saved> {
   if (SOURCE !== 'api') return 'local';
   try {
     const key = getDemoKey();
     const res = await fetch(`${INGEST_URL}/incidents/${encodeURIComponent(incidentId)}/actions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(key ? { 'x-api-key': key } : {}) },
-      body: JSON.stringify({ action }),
+      body: JSON.stringify(note ? { action, note } : { action }),
     });
     if (res.status === 401) return 'key-needed';
     return res.ok ? 'saved' : 'failed';
@@ -32,16 +38,33 @@ export async function recordAction(incidentId: string, action: string): Promise<
   }
 }
 
-/** True if the operator's last action on this incident was a dispatch that wasn't undone. */
-export async function wasActedOn(incidentId: string): Promise<boolean> {
-  if (SOURCE !== 'api') return false;
+export interface History {
+  openedAt: string;
+  closedAt: string | null;
+  closeReason: string | null;
+  verdicts: { at: string; cause: string; confidence: number; action: string }[];
+  actions: { at: string; action: string; note: string | null; actor: string }[];
+}
+
+/** Every verdict the engine gave this incident and everything operators did, or null. */
+export async function fetchHistory(incidentId: string): Promise<History | null> {
+  if (SOURCE !== 'api') return null;
   try {
     const res = await fetch(`${INGEST_URL}/incidents/${encodeURIComponent(incidentId)}/history`);
-    if (!res.ok) return false;
-    const { actions = [] } = (await res.json()) as { actions?: { action: string }[] };
-    const last = actions.at(-1);
-    return last !== undefined && last.action !== UNDO;
+    return res.ok ? ((await res.json()) as History) : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** Whether the operator's last action still stands (not undone), and the override if it was one. */
+export async function wasActedOn(
+  incidentId: string,
+): Promise<{ done: boolean; override?: string }> {
+  const history = await fetchHistory(incidentId);
+  const last = history?.actions.at(-1);
+  if (!last || last.action === UNDO) return { done: false };
+  return last.action === OVERRIDE
+    ? { done: true, override: last.note ?? undefined }
+    : { done: true };
 }

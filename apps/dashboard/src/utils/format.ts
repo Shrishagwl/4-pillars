@@ -53,6 +53,16 @@ export function clockTime(iso: string): string {
   });
 }
 
+/** An ISO date -> "22:38:04", for timelines where several things happen in one minute. */
+export function clockSeconds(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-AU', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+}
+
 /** An ISO date or Date -> "07:52 AEDT", always in Melbourne time with the zone shown. */
 export function clockWithZone(when: string | Date): string {
   return new Date(when).toLocaleTimeString('en-AU', {

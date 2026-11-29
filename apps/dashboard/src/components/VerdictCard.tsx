@@ -1,8 +1,8 @@
 import type { Incident } from '../types.ts';
 import { ACTION_TEXT, CAUSE_STYLE, needsReview, REVIEW_STYLE, recheckAt } from '../utils/causes.ts';
 import { clockWithZone, timeAgo } from '../utils/format.ts';
+import { CauseMark } from './CauseMark.tsx';
 import { CausePill } from './CausePill.tsx';
-import { ConfidenceDonut } from './ConfidenceDonut.tsx';
 import { ProbabilityBars } from './ProbabilityBars.tsx';
 import { TelstraSignals } from './TelstraSignals.tsx';
 
@@ -10,12 +10,14 @@ interface Props {
   incident: Incident;
   now: number;
   done: boolean;
+  /** What the button says once acted on (the engine's action, or the operator's override). */
+  doneText: string;
   onAct: () => void;
   onDetails: () => void;
 }
 
 /** The card on the right of the Overview: cause, confidence and what to do (task 6). */
-export function VerdictCard({ incident, now, done, onAct, onDetails }: Props) {
+export function VerdictCard({ incident, now, done, doneText, onAct, onDetails }: Props) {
   const review = needsReview(incident);
   // While the engine holds a lone meter, waiting IS the recommendation, so it isn't a button;
   // sending someone early is the override and gets the quieter button.
@@ -31,20 +33,25 @@ export function VerdictCard({ incident, now, done, onAct, onDetails }: Props) {
           </span>
           <h2 className="verdict-card__title">{incident.suburb}</h2>
         </div>
-        <CausePill incident={incident} />
+        {review && <CausePill incident={incident} />}
       </header>
 
-      <div className="verdict-card__confidence">
-        <ConfidenceDonut value={incident.confidence} color={color} size={64} />
-        <div>
-          <h3 className="verdict-card__level">{review ? 'Needs a person' : 'High confidence'}</h3>
-          <p className="muted small">
-            {review
-              ? 'Below the 60% threshold, so the engine asks an operator to decide.'
-              : 'Above the 60% threshold, so the engine recommends an action on its own.'}
-          </p>
-        </div>
-      </div>
+      {/* The verdict as words and one number, not a progress ring. The bars below show the rest. */}
+      <p className="verdict-card__verdict">
+        <CauseMark cause={incident.cause} />
+        <span>
+          {CAUSE_STYLE[incident.cause].label}
+          <span className="verdict-card__pct" style={{ color }}>
+            {' '}
+            {Math.round(incident.confidence * 100)}%
+          </span>
+        </span>
+      </p>
+      <p className="muted small verdict-card__bar">
+        {review
+          ? 'Below the 60% bar, so the engine asks an operator to decide.'
+          : 'Over the 60% bar, so the engine recommends an action.'}
+      </p>
 
       {incident.summary && (
         <section className="verdict-card__summary">
@@ -78,7 +85,7 @@ export function VerdictCard({ incident, now, done, onAct, onDetails }: Props) {
           onClick={onAct}
           disabled={done}
         >
-          {done ? ACTION_TEXT[incident.action].done : ACTION_TEXT[incident.action].button}
+          {done ? doneText : ACTION_TEXT[incident.action].button}
         </button>
         <button type="button" className="button button--ghost" onClick={onDetails}>
           Details

@@ -130,12 +130,6 @@
   background: var(--grey-10);
 }
 
-.button--light {
-  background: var(--white);
-  color: var(--sky-100);
-  width: 100%;
-}
-
 .button:disabled {
   opacity: 0.55;
 }
@@ -189,15 +183,10 @@
 }
 
 .brand__mark {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: var(--sky-60);
-  color: var(--white);
-  font-size: 13px;
-  font-weight: 700;
+  width: 24px;
+  height: 24px;
+  fill: var(--sky-100);
+  flex: none;
 }
 
 .brand__name {
@@ -276,16 +265,50 @@
   width: 100%;
 }
 
-.avatar {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--sky-100);
-  color: var(--white);
+/* Live / Not live, where the fake bell and avatar used to be. */
+.live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.live-status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--shamrock-60);
+}
+
+.live-status--down {
+  color: var(--crimson-60);
+}
+
+.live-status--down .live-status__dot {
+  background: var(--crimson-60);
+}
+
+/* The Overview's numbers as one line of text, not a row of stat cards. */
+.status-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 0;
+  padding: 0 0 4px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.status-line b {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.status-line__warn b {
+  color: var(--crimson-60);
 }
 
 /* ---------- Overview page ---------- */
@@ -523,25 +546,31 @@
   font-weight: 700;
 }
 
-.verdict-card__confidence {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.verdict-card__level {
-  font-size: 15px;
-  font-weight: 700;
-  margin-bottom: 2px;
-}
-
 .verdict-card__summary {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--bg);
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+/* "Meter fault 79%": the verdict as a line of text. */
+.verdict-card__verdict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.verdict-card__pct {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.verdict-card__bar {
+  margin-top: -8px;
 }
 
 .verdict-card__notice {
@@ -818,18 +847,6 @@
   padding: 24px;
 }
 
-.likely-cause__big {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.likely-cause__percent {
-  font-size: 56px;
-  font-weight: 700;
-  line-height: 1;
-}
-
 .likely-cause__name {
   font-size: 20px;
   font-weight: 700;
@@ -856,12 +873,8 @@
   gap: 8px;
   padding: 24px;
   border-radius: var(--radius-lg);
-  background: var(--sky-100);
-  color: var(--white);
-}
-
-.action-card .eyebrow {
-  color: rgb(255 255 255 / 0.6);
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 
 .action-card__title {
@@ -872,25 +885,90 @@
 
 .action-card__why {
   font-size: 13px;
-  color: rgb(255 255 255 / 0.75);
-}
-
-.action-card__spacer {
-  flex: 1;
-  min-height: 16px;
+  color: var(--muted);
 }
 
 .action-card__saved {
-  font-size: 28px;
-  font-weight: 700;
-  color: #5fd07f; /* Shamrock lightened so it reads on the dark card */
+  margin: 8px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
-.action-card__note {
-  font-size: 12px;
-  color: rgb(255 255 255 / 0.65);
-  margin-top: -8px;
-  margin-bottom: 8px;
+.action-card__saved b {
+  font-family: var(--font-mono);
+}
+
+/* Override: pick a different action than the engine's. */
+.override {
+  position: relative;
+}
+
+.override__menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 260px;
+  padding: 8px;
+  box-shadow: 0 8px 24px rgb(19 26 53 / 0.14);
+}
+
+.override__menu p {
+  margin: 4px 8px 6px;
+}
+
+.override__item {
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.override__item:hover,
+.override__item:focus-visible {
+  background: var(--sky-20);
+}
+
+/* What happened, in order: a plain log with times, like a control-room logbook. */
+.timeline {
+  padding: 20px 24px;
+}
+
+.timeline__list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: max-content max-content 1fr;
+  gap: 8px 16px;
+  font-size: 14px;
+}
+
+.timeline__row {
+  display: contents;
+}
+
+.timeline__row time {
+  color: var(--muted);
+}
+
+.timeline__who {
+  font-weight: 600;
+}
+
+.timeline__row--telstra .timeline__who {
+  color: var(--sky-60);
+}
+
+.timeline__row--operator .timeline__who {
+  color: var(--shamrock-60);
 }
 
 .evidence {
