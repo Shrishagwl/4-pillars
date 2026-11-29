@@ -115,6 +115,7 @@ describe('LoC callback payload shapes', () => {
   it.each([
     ['2026-11-20T03:15:00Z', '2026-11-20T03:15:00.000Z'],
     ['2026-11-20T03:15:00.123Z', '2026-11-20T03:15:00.123Z'],
+    ['2024-02-29T14:15:00+11:00', '2024-02-29T03:15:00.000Z'],
     ['2026-11-20T14:15:00+11:00', '2026-11-20T03:15:00.000Z'],
     ['2026-11-20T11:15:00+0800', '2026-11-20T03:15:00.000Z'],
     ['2026-11-19T22:15:00-05:00', '2026-11-20T03:15:00.000Z'],
@@ -170,6 +171,12 @@ describe('LoC callback payload shapes', () => {
     ['msisdn', '123'],
     ['eventTime', 'yesterday'],
     ['eventTime', '2026-13-45T99:00:00Z'],
+    ['eventTime', '2026-02-29T03:15:00Z'],
+    ['eventTime', '2026-02-30T03:15:00Z'],
+    ['eventTime', '2026-04-31T03:15:00Z'],
+    ['eventTime', '2026-11-20T24:00:00Z'],
+    ['eventTime', 1e30],
+    ['eventTime', 1e15],
     ['lossOfConnectReason', 9],
     ['lossOfConnectReason', 'SOMETHING_ELSE'],
   ])('rejects a bad %s (%j) with 400 and stores nothing', async (field, value) => {
