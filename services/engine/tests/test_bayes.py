@@ -85,7 +85,15 @@ def test_the_smoothed_probability_matches_the_formula_by_hand():
 
 def test_reasons_name_the_clues_that_decided_it():
     result = MODEL.score(TAMPER)
-    assert any(reason.startswith("location = moved") for reason in result.reasons)
+    assert any(reason.startswith("the SIM has moved") for reason in result.reasons)
+
+
+def test_reasons_are_plain_english():
+    # No model bucket names like "detached = none" on the operator's screen.
+    for example in (POWER, TAMPER):
+        for reason in MODEL.score(example).reasons:
+            assert "=" not in reason and "more likely with" in reason
+            assert "_" not in reason.split(":")[0]  # no feature names like worst_transformer
 
 
 def test_dropping_a_feature_makes_the_model_blind_to_it():
@@ -150,7 +158,7 @@ def test_a_clue_that_was_not_asked_is_not_evidence():
     blind = NaiveBayes.fit(TRAINING, drop=["location"])
     for cause, p in MODEL.probabilities(unasked).items():
         assert p == pytest.approx(blind.probabilities(unasked)[cause])
-    assert not any(r.startswith("location = not checked") for r in MODEL.score(unasked).reasons)
+    assert not any("not checked" in r for r in MODEL.score(unasked).reasons)
 
 
 def test_an_asked_bucket_is_compared_only_among_runs_where_it_was_asked():

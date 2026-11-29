@@ -100,6 +100,39 @@ FEATURES = {
 }
 
 
+# How each clue reads on the dashboard. The bucket names above are for the model; an operator
+# or a Telstra person shouldn't have to decode "detached = none".
+CLUE_WORDS = {
+    "size": {"1": "only one meter", "2-5": "2 to 5 meters", "6-30": "6 to 30 meters",
+             "31+": "more than 30 meters"},
+    "worst_transformer": {
+        "<5%": "under 5% of any transformer's meters are silent",
+        "5-40%": "5-40% of the worst-hit transformer's meters are silent",
+        "40-80%": "40-80% of the worst-hit transformer's meters are silent",
+        "80%+": "over 80% of the worst-hit transformer's meters are silent",
+    },
+    "spread_across": {"1 transformer": "all on one transformer", "2": "on 2 transformers",
+                      "3+": "across 3 or more transformers"},
+    "burst": {"<25%": "under 25% dropped together", "25-50%": "25-50% dropped together",
+              "50-75%": "50-75% dropped together", "75%+": "over 75% dropped together"},
+    "detached": {"none": "no last gasp (the power-loss signal)", "<50%": "a few last gasps",
+                 "50%+": "most sent a last gasp (the power-loss signal)"},
+    "duration": {"<30 s": "all dropped within 30 s",
+                 "30 s-2 min": "drops spread over 30 s to 2 min",
+                 "2 min+": "drops spread over more than 2 min"},
+    "outage": {"not listed": "Telstra lists no outage here",
+               "partly listed": "Telstra lists an outage for some of them",
+               "listed": "Telstra lists an outage here"},
+    "location": {"in place": "the SIM is at the meter's address", "moved": "the SIM has moved"},
+}  # fmt: skip
+CAUSE_NAMES = {
+    Cause.POWER: "a power outage",
+    Cause.NETWORK: "a network outage",
+    Cause.METER_FAULT: "a meter fault",
+    Cause.TAMPER: "tampering",
+}
+
+
 def featurise(clues: Clues, drop: Collection[str] = ()) -> dict[str, str]:
     return {name: fn(clues) for name, (fn, _) in FEATURES.items() if name not in drop}
 
@@ -223,8 +256,8 @@ class NaiveBayes:
         }
         strongest = sorted(pull, key=pull.get, reverse=True)[:3]
         reasons = tuple(
-            f"{name} = {features[name]} is {math.exp(pull[name]):.1f}x more common in {cause} "
-            f"than in {runner_up}"
+            f"{CLUE_WORDS[name][features[name]]}: {math.exp(pull[name]):.1f}x more likely with "
+            f"{CAUSE_NAMES[cause]} than {CAUSE_NAMES[runner_up]}"
             for name in strongest
             if pull[name] > 0
         )
