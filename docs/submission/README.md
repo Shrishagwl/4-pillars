@@ -10,6 +10,8 @@ What the judges asked for, and where it is:
 | Real-world use case, outcomes and impact | [use-case-and-impact.md](use-case-and-impact.md) |
 | Elevator pitch | [elevator-pitch.md](elevator-pitch.md) |
 | Demo video | Script: [video-script.md](video-script.md) |
+| Questions we expect (exec and head of operations) | [faq.md](faq.md) |
+| What it doesn't do yet | [roadmap.md](roadmap.md) |
 
 The detail behind the numbers: [eval/README.md](../../eval/README.md) (all results),
 [docs/engine-v3.md](../engine-v3.md) (how the engine decides),

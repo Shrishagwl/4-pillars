@@ -80,6 +80,8 @@ an assumed volume**, not a forecast:
   every setting and where it came from.
 - **The Telstra APIs we used are the hackathon sandbox**, which gives mocked answers. The gateway
   works against it on Cloud Run, but real accuracy needs a pilot on real meters.
+- The full list of what's missing or rough, with what each would take, is in
+  [roadmap.md](roadmap.md).
 
 ## Path to a pilot
 
