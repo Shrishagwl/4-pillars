@@ -196,7 +196,9 @@ def render_service(settings, service, image, urls):
     pod = {
         "serviceAccountName": f"{settings.runtime_sa_prefix}-{service}@{settings.project}.iam.gserviceaccount.com",
         "containerConcurrency": 20,
-        "timeoutSeconds": 60,
+        # ingest-api holds the dashboard's live stream (SSE) open; at 60 s Cloud Run cut it every
+        # minute and the dashboard showed "Lost the connection". 3600 s is Cloud Run's maximum.
+        "timeoutSeconds": 3600 if service == "ingest-api" else 60,
         "containers": [container],
     }
     if mounts:
