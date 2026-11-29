@@ -42,6 +42,13 @@ class Incident:
     close_reason: str | None = None  # plain English, shown on the dashboard
 
     @property
+    def first_action_at(self) -> datetime | None:
+        """When the engine first recommended doing something other than waiting (None while it
+        is still holding). A held meter gets a verdict straight away, so the first verdict time
+        alone says nothing about how long the operator waited for a recommendation."""
+        return next((c.at for c in self.history if c.action is not Action.HOLD_AND_RECHECK), None)
+
+    @property
     def meter_ids(self) -> frozenset[str]:
         return frozenset(m.meter.meter_id for m in self.assessment.cluster.members)
 

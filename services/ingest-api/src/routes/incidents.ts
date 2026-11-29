@@ -15,6 +15,8 @@ export interface DashboardIncident extends Verdict {
   openedAt: string;
   /** When the engine gave its first verdict (openedAt is when the first meter went quiet). */
   firstVerdictAt?: string;
+  /** When the engine first recommended something other than "hold and recheck" (null until then). */
+  firstActionAt?: string | null;
 }
 
 /** A recently closed incident: the last verdict, plus when and why it closed. */
@@ -27,6 +29,7 @@ export interface ClosedIncident extends DashboardIncident {
 interface EngineIncident extends Verdict {
   openedAt: string;
   firstVerdictAt?: string;
+  firstActionAt?: string | null;
   closedAt: string | null;
   closeReason?: string | null;
   meterIds: string[];

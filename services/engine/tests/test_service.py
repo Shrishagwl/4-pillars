@@ -11,6 +11,7 @@ from test_pipeline import METERS, NOW, network_outage_in_carlton, power_outage_o
 from engine import db
 from engine.contracts import Cause
 from engine.gateway import Gateway
+from engine.rules import RuleResult
 from engine.service import EngineService
 from engine.store import EngineStore
 from engine.topology import Meter
@@ -177,6 +178,35 @@ def test_first_verdict_time_stays_put_when_the_verdict_changes(store):
     [latest] = store.latest_verdicts()
     assert latest["firstVerdictAt"] == NOW.isoformat()
     assert latest["updatedAt"] != latest["firstVerdictAt"]
+
+
+sure_of_meter_fault = {c: 0.9 if c is Cause.METER_FAULT else 0.1 / 3 for c in Cause}
+
+
+def test_first_action_time_is_when_the_hold_ended_not_when_it_started(store):
+    # A lone meter is held first (a verdict straight away, but "wait"); the first real
+    # recommendation comes when the hold ends. That's the time the operator waited.
+    clock = Clock()
+
+    def fairly_sure_meter_fault(_clues):
+        return RuleResult(Cause.METER_FAULT, 0.9, sure_of_meter_fault, "test", ())
+
+    s = EngineService(
+        lambda: list(METERS), store=store, clock=clock, scorer=fairly_sure_meter_fault
+    )
+    s.rebuild()
+    s.accept(with_uuids([silent("T1-M03", 0, 7)]))
+    [held] = store.latest_verdicts()
+    assert held["action"] == "HOLD_AND_RECHECK"
+    assert held["firstVerdictAt"] == NOW.isoformat() and held["firstActionAt"] is None
+    assert s.incidents[0].first_action_at is None
+
+    clock.now = NOW + timedelta(minutes=16)  # past the 15-minute hold, still silent
+    s.tick()
+    [acted] = store.latest_verdicts()
+    assert acted["action"] != "HOLD_AND_RECHECK"
+    assert acted["firstActionAt"] == clock.now.isoformat()
+    assert s.incidents[0].first_action_at == clock.now
 
 
 def test_a_restart_rebuilds_from_the_database_and_keeps_the_incident_id(store):
