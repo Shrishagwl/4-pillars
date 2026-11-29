@@ -34,8 +34,23 @@ Everything reads from `data` at the top of `App.tsx`. When ingest-api serves
 `VITE_INGEST_URL`. Each incident needs the `Verdict` fields plus `suburb`, `postcode`,
 `transformerIds`, `meterIds` and `openedAt` (see `Incident` in `src/types.ts`).
 
-## Not done yet
+## Evaluation tab (task 10)
 
-- Inject fault and Replay buttons (task 7, scenario controls)
-- Scenarios and Evaluation tabs
-- Real costs (task 3): change `src/utils/costs.ts` and the engine together
+`src/data/evalResults.ts` reads the eval's CSV files from `eval/results` at build time, so the
+tab always shows the committed results. The charts are plain SVG in `src/charts`. Each one has
+Download SVG / PNG buttons, and `npm run export-charts -w @4p/dashboard` saves them to
+`docs/submission/charts`.
+
+## Deploying to Firebase Hosting (task 9)
+
+`firebase.json` and `.firebaserc` (project `pillars-514405`) are at the repo root. From the repo
+root:
+
+```bash
+npx firebase-tools login
+npx firebase-tools deploy --only hosting
+```
+
+The deploy first runs `npm run build:firebase -w @4p/dashboard`, which builds with
+`.env.firebase`: live data from ingest-api on Cloud Run. The Scenarios tab asks for the demo key
+(ingest-api's admin key) the first time you start a scenario.

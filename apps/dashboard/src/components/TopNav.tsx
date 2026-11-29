@@ -8,11 +8,11 @@ interface Props {
   onSearchChange: (text: string) => void;
 }
 
-const TABS: { id: View | 'scenarios' | 'evaluation'; label: string; ready: boolean }[] = [
+const TABS: { id: View; label: string; ready: boolean }[] = [
   { id: 'overview', label: 'Overview', ready: true },
   { id: 'incidents', label: 'Incidents', ready: true },
   { id: 'scenarios', label: 'Scenarios', ready: true }, // task 7
-  { id: 'evaluation', label: 'Evaluation', ready: false }, // task 10
+  { id: 'evaluation', label: 'Evaluation', ready: true }, // task 10
 ];
 
 export function TopNav({ view, onViewChange, search, onSearchChange }: Props) {
@@ -34,7 +34,7 @@ export function TopNav({ view, onViewChange, search, onSearchChange }: Props) {
             className={`tab${tab.id === view ? ' tab--active' : ''}`}
             disabled={!tab.ready}
             title={tab.ready ? undefined : 'Coming soon'}
-            onClick={() => tab.ready && onViewChange(tab.id as View)}
+            onClick={() => tab.ready && onViewChange(tab.id)}
           >
             {tab.label}
           </button>

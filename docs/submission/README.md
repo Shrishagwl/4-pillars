@@ -9,6 +9,7 @@ What the judges asked for, and where it is:
 | How the APIs and signals drive the system | [how-the-apis-drive-it.md](how-the-apis-drive-it.md) |
 | Real-world use case, outcomes and impact | [use-case-and-impact.md](use-case-and-impact.md) |
 | Elevator pitch | [elevator-pitch.md](elevator-pitch.md) |
+| Results and calibration charts | [charts/](charts/README.md) |
 | Demo video | Script: [video-script.md](video-script.md) |
 
 The detail behind the numbers: [eval/README.md](../../eval/README.md) (all results),
