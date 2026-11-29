@@ -76,6 +76,9 @@ class EngineService:
         self._tracker = IncidentTracker(self._topology, scorer, costs, hold_s, linger, split_bursts)
         self._saved: dict[str, tuple] = {}  # incident id -> last verdict written
         self.incidents: list[Incident] = []
+        # Set when we started before ingest-api could give us the meter list: replaying then
+        # would match nothing and close every open incident, so we wait until it loads.
+        self._rebuild_pending = False
 
     # --- topology
 
@@ -113,11 +116,19 @@ class EngineService:
                     added += 1
             if any(self._topology.get(e.msisdn) is None for e in events):
                 self._refresh_topology()  # a SIM we don't know: the twin may have added meters
+            if self._rebuild_pending:
+                self._finish_rebuild()  # the events are stored; scored once we know the meters
+                return
             if added:
                 self._step()
 
     def tick(self) -> None:
         with self._lock:
+            if self._topology_loaded_at is None:
+                self._refresh_topology()  # never loaded (ingest was down): keep trying
+            if self._rebuild_pending:
+                self._finish_rebuild()
+                return
             self._step()
 
     # --- restarts
@@ -128,21 +139,35 @@ class EngineService:
             self._refresh_topology(force=True)
             if self._store is None:
                 return
-            now = self._clock()
-            for e in self._store.events_since(now - self._lookback):
-                self._events[(e.msisdn, e.eventTime, e.reasonCode)] = e
-            highest = self._store.highest_incident_number()
-            self._tracker._next_number = highest + 1
-            open_before = self._store.open_incidents()
-            self._step(adopt=open_before)
-            # The replay numbered its incidents before they took their old ids back; carry on
-            # from the highest number actually in use so no numbers are skipped.
-            in_use = [int(i.incident_id.rsplit("-", 1)[-1]) for i in self.incidents]
-            self._tracker._next_number = max([highest, *in_use]) + 1
-            log.info(
-                "rebuilt from the database",
-                extra={"events": len(self._events), "open": len(self.incidents)},
-            )
+            if self._topology_loaded_at is None:
+                log.warning("no meter list yet: open incidents kept, rebuilding once it loads")
+                self._rebuild_pending = True
+                return
+            self._replay()
+
+    def _finish_rebuild(self) -> None:
+        if self._topology_loaded_at is None:
+            return
+        self._rebuild_pending = False
+        self._replay()
+
+    def _replay(self) -> None:
+        """Reload recent events and the open incidents from the database and carry on."""
+        now = self._clock()
+        for e in self._store.events_since(now - self._lookback):
+            self._events[(e.msisdn, e.eventTime, e.reasonCode)] = e
+        highest = self._store.highest_incident_number()
+        self._tracker._next_number = highest + 1
+        open_before = self._store.open_incidents()
+        self._step(adopt=open_before)
+        # The replay numbered its incidents before they took their old ids back; carry on
+        # from the highest number actually in use so no numbers are skipped.
+        in_use = [int(i.incident_id.rsplit("-", 1)[-1]) for i in self.incidents]
+        self._tracker._next_number = max([highest, *in_use]) + 1
+        log.info(
+            "rebuilt from the database",
+            extra={"events": len(self._events), "open": len(self.incidents)},
+        )
 
     # --- the work
 
