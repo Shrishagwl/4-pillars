@@ -15,7 +15,10 @@ import { createMockData, type DashboardData } from './mockData.ts';
 export type Source = 'mock' | 'api';
 
 export const SOURCE: Source = import.meta.env.VITE_DATA_SOURCE === 'api' ? 'api' : 'mock';
-const INGEST_URL = (import.meta.env.VITE_INGEST_URL ?? 'http://localhost:8081').replace(/\/$/, '');
+export const INGEST_URL = (import.meta.env.VITE_INGEST_URL ?? 'http://localhost:8081').replace(
+  /\/$/,
+  '',
+);
 
 const mock = SOURCE === 'mock' ? createMockData() : null;
 

@@ -15,6 +15,7 @@ locals {
     twin-fake      = { caller = "twin", target = "telstra-fake" }
     twin-ingest    = { caller = "twin", target = "ingest-api" }
     engine-ingest  = { caller = "engine", target = "ingest-api" } # reads the meter list
+    ingest-twin    = { caller = "ingest-api", target = "twin" }   # dashboard scenario controls (task 7)
   }
 }
 

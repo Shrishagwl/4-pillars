@@ -37,7 +37,10 @@ export function ConfidenceDonut({ value, color, size = 72 }: Props) {
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
       </svg>
-      <span className="donut__value">{percent(value)}</span>
+      {/* "100%" is one character wider than "92%", so it gets a slightly smaller size to fit. */}
+      <span className={`donut__value${percent(value).length > 3 ? ' donut__value--wide' : ''}`}>
+        {percent(value)}
+      </span>
     </div>
   );
 }

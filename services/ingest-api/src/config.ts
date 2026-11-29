@@ -17,6 +17,8 @@ export interface Config {
   pubsubTopic: string;
   /** When set, write routes other than Telstra's callback need it in `x-api-key`. */
   adminApiKey: string;
+  /** The twin's base URL. When set, the dashboard can start scenarios through /twin/... */
+  twinUrl: string;
 }
 
 export const SERVICE_NAME = 'ingest-api';
@@ -41,5 +43,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     engineUrl: env.ENGINE_URL ?? '',
     pubsubTopic: env.PUBSUB_TOPIC ?? '',
     adminApiKey: env.ADMIN_API_KEY ?? '',
+    twinUrl: env.TWIN_URL ?? '',
   };
 }
