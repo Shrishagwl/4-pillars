@@ -4,7 +4,7 @@ import { migrate } from '../src/db/migrate.js';
 import { MIGRATIONS } from '../src/db/migrations.js';
 
 // Needs a real Postgres. CI provides one; locally: docker compose up postgres, then
-// TEST_DATABASE_URL=postgres://pillars:pillars-local@localhost:5432/pillars npm test
+// TEST_DATABASE_URL=postgres://pillars:pillars-local@localhost:5433/pillars npm test
 const url = process.env.TEST_DATABASE_URL;
 
 describe.skipIf(!url)('ingest migrations', () => {
