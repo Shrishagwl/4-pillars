@@ -13,6 +13,16 @@ export interface MeterRow {
   lon: number | null;
 }
 
+/** One thing an operator did about an incident. */
+export interface ActionRow {
+  id: number;
+  incidentId: string;
+  action: string;
+  actor: string;
+  note: string | null;
+  at: string;
+}
+
 /** Everything ingest-api reads and writes. Only touches the ingest schema. */
 export class IngestStore {
   constructor(private readonly pool: pg.Pool) {}
@@ -107,4 +117,43 @@ export class IngestStore {
       receivedAt: new Date(r.received_at).toISOString(),
     }));
   }
+
+  /** Record what an operator did about an incident. */
+  async addAction(a: { incidentId: string; action: string; actor?: string; note?: string }) {
+    const { rows } = await this.pool.query(
+      `INSERT INTO ingest.actions (incident_id, action, actor, note)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, incident_id, action, actor, note, created_at`,
+      [a.incidentId, a.action, a.actor ?? 'operator', a.note ?? null],
+    );
+    return toAction(rows[0]);
+  }
+
+  /** Everything operators did about one incident, oldest first. */
+  async actionsFor(incidentId: string): Promise<ActionRow[]> {
+    const { rows } = await this.pool.query(
+      `SELECT id, incident_id, action, actor, note, created_at FROM ingest.actions
+       WHERE incident_id = $1 ORDER BY id`,
+      [incidentId],
+    );
+    return rows.map(toAction);
+  }
+}
+
+function toAction(r: {
+  id: string | number;
+  incident_id: string;
+  action: string;
+  actor: string;
+  note: string | null;
+  created_at: Date;
+}): ActionRow {
+  return {
+    id: Number(r.id),
+    incidentId: r.incident_id,
+    action: r.action,
+    actor: r.actor,
+    note: r.note,
+    at: r.created_at.toISOString(),
+  };
 }

@@ -113,6 +113,39 @@ class EngineStore:
             ),
         )
 
+    def history(self, incident_id: str) -> dict | None:
+        """Everything the engine said about one incident, oldest first: when it opened and closed
+        and every verdict (cause, confidence, action, summary). None if there's no such incident."""
+        row = self._conn.execute(
+            """SELECT opened_at, closed_at, close_reason FROM engine.incidents
+               WHERE incident_id = %s""",
+            (incident_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        verdicts = self._conn.execute(
+            """SELECT created_at, cause, confidence, action, meter_count, summary
+               FROM engine.verdicts WHERE incident_id = %s ORDER BY id""",
+            (incident_id,),
+        ).fetchall()
+        return {
+            "incidentId": incident_id,
+            "openedAt": row[0].isoformat(),
+            "closedAt": row[1].isoformat() if row[1] else None,
+            "closeReason": row[2],
+            "verdicts": [
+                {
+                    "at": at.isoformat(),
+                    "cause": cause,
+                    "confidence": confidence,
+                    "action": action,
+                    "meterCount": meters,
+                    "summary": summary,
+                }
+                for at, cause, confidence, action, meters, summary in verdicts
+            ],
+        }
+
     def latest_verdicts(self, include_closed_since: datetime | None = None) -> list[dict]:
         """The newest verdict of every open incident (and of incidents closed since a time),
         joined with the incident row: what the dashboard shows. `firstVerdictAt` is when the

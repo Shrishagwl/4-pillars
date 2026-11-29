@@ -239,6 +239,22 @@ def test_the_close_reason_reaches_the_dashboard_feed(store):
     assert closed["closeReason"].startswith("still silent after 45 minutes")
 
 
+def test_history_lists_every_verdict_oldest_first(store):
+    clock = Clock()
+    s = service(store=store, clock=clock)
+    s.rebuild()
+    events = with_uuids(power_outage_on("T5"))
+    s.accept(events[:3])
+    clock.now = NOW + timedelta(minutes=2)
+    s.accept(events[3:])
+    found = store.history("inc-0001")
+    assert found["openedAt"] and found["closedAt"] is None
+    assert len(found["verdicts"]) >= 2
+    times = [v["at"] for v in found["verdicts"]]
+    assert times == sorted(times)
+    assert store.history("inc-9999") is None
+
+
 def test_an_aged_out_incident_is_closed_in_the_database(store):
     clock = Clock()
     s = service(store=store, clock=clock)
