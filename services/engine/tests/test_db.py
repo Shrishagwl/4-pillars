@@ -1,5 +1,5 @@
 """Needs a real Postgres. CI provides one; locally: docker compose up postgres, then
-TEST_DATABASE_URL=postgresql://pillars:pillars-local@localhost:5432/pillars uv run pytest"""
+TEST_DATABASE_URL=postgresql://pillars:pillars-local@localhost:5433/pillars uv run pytest"""
 
 import os
 import threading

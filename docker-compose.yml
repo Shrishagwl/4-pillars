@@ -19,7 +19,9 @@ services:
       POSTGRES_USER: pillars
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pillars-local}
       POSTGRES_DB: pillars
-    ports: ["5432:5432"]
+    # Host port only for poking at the db with psql; the services use postgres:5432 inside Docker.
+    # 5433 so it doesn't clash with a Postgres already installed on the machine.
+    ports: ["${POSTGRES_PORT:-5433}:5432"]
     volumes:
       - ./db/init:/docker-entrypoint-initdb.d:ro
       - pgdata:/var/lib/postgresql/data
