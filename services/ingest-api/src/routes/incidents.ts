@@ -15,11 +15,18 @@ export interface DashboardIncident extends Verdict {
   firstVerdictAt?: string;
 }
 
+/** A recently closed incident: the last verdict, plus when and why it closed. */
+export interface ClosedIncident extends DashboardIncident {
+  closedAt: string;
+  closeReason: string | null;
+}
+
 /** What the engine's GET /incidents returns per incident. */
 interface EngineIncident extends Verdict {
   openedAt: string;
   firstVerdictAt?: string;
   closedAt: string | null;
+  closeReason?: string | null;
   meterIds: string[];
   transformerIds: string[];
   suburbs: string[];
@@ -41,19 +48,38 @@ function mostCommon(values: string[]): string | undefined {
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
-/** Turn the engine's incidents into the dashboard's shape, using our meter table for places. */
+function place(i: EngineIncident, byId: Map<string, MeterRow>) {
+  const known = i.meterIds.map((id) => byId.get(id)).filter((m) => m !== undefined);
+  const suburb = mostCommon(known.map((m) => m.suburb)) ?? i.suburbs[0] ?? '';
+  const postcode = known.find((m) => m.suburb === suburb)?.postcode ?? '';
+  return { suburb, postcode };
+}
+
+/** Turn the engine's open incidents into the dashboard's shape, using our meter table for places. */
 export function toDashboard(incidents: EngineIncident[], meters: MeterRow[]): DashboardIncident[] {
   const byId = new Map(meters.map((m) => [m.meterId, m]));
   return incidents
     .filter((i) => i.closedAt === null)
     .map((i) => {
-      const known = i.meterIds.map((id) => byId.get(id)).filter((m) => m !== undefined);
-      const suburb = mostCommon(known.map((m) => m.suburb)) ?? i.suburbs[0] ?? '';
-      const postcode = known.find((m) => m.suburb === suburb)?.postcode ?? '';
-      const { closedAt: _closed, suburbs: _suburbs, ...verdict } = i;
-      return { ...verdict, suburb, postcode };
+      const { closedAt: _closed, closeReason: _reason, suburbs: _suburbs, ...verdict } = i;
+      return { ...verdict, ...place(i, byId) };
     })
     .sort((a, b) => b.openedAt.localeCompare(a.openedAt)); // newest first
+}
+
+/**
+ * The incidents the engine closed in the last hour, newest first, so the dashboard can show
+ * them as resolved instead of them just disappearing.
+ */
+export function toClosed(incidents: EngineIncident[], meters: MeterRow[]): ClosedIncident[] {
+  const byId = new Map(meters.map((m) => [m.meterId, m]));
+  return incidents
+    .filter((i): i is EngineIncident & { closedAt: string } => i.closedAt !== null)
+    .map((i) => {
+      const { suburbs: _suburbs, closeReason, ...verdict } = i;
+      return { ...verdict, ...place(i, byId), closeReason: closeReason ?? null };
+    })
+    .sort((a, b) => b.closedAt.localeCompare(a.closedAt));
 }
 
 // The dashboard is served from another origin (Firebase, or :3000 locally) and only reads.
@@ -65,7 +91,7 @@ export const incidentRoutes: FastifyPluginAsyncTypebox<IncidentOptions> = async 
   const fetchImpl = opts.fetch ?? fetch;
   const pollMs = opts.pollMs ?? 2000;
 
-  async function load(): Promise<DashboardIncident[]> {
+  async function load(): Promise<{ incidents: DashboardIncident[]; closed: ClosedIncident[] }> {
     const url = `${opts.engineUrl.replace(/\/$/, '')}/incidents`;
     const res = await fetchImpl(url, {
       headers: await idToken(url, fetchImpl),
@@ -74,13 +100,16 @@ export const incidentRoutes: FastifyPluginAsyncTypebox<IncidentOptions> = async 
     if (!res.ok) throw new Error(`engine answered ${res.status}`);
     const body = (await res.json()) as { incidents: EngineIncident[] };
     const meters = opts.store ? await opts.store.listMeters() : [];
-    return toDashboard(body.incidents, meters);
+    return {
+      incidents: toDashboard(body.incidents, meters),
+      closed: toClosed(body.incidents, meters),
+    };
   }
 
   app.get('/incidents', async (_req, reply) => {
     allowBrowsers(reply);
     try {
-      return { incidents: await load() };
+      return await load(); // { incidents (open), closed (last hour) }
     } catch (err) {
       reply.log.warn({ err: String(err) }, 'engine not reachable for incidents');
       return reply.code(502).send({ error: 'ENGINE_UNAVAILABLE' });
@@ -93,12 +122,17 @@ export const incidentRoutes: FastifyPluginAsyncTypebox<IncidentOptions> = async 
   let last = '';
   let timer: NodeJS.Timeout | null = null;
 
+  // Two events: `incidents` (open, the same array as always) and `closed` (the last hour).
+  let lastFrames = '';
   async function poll() {
     try {
-      const json = JSON.stringify(await load());
-      if (json !== last) {
-        last = json;
-        for (const c of clients) c.raw.write(`event: incidents\ndata: ${json}\n\n`);
+      const { incidents, closed } = await load();
+      const open = JSON.stringify(incidents);
+      const frames = `event: incidents\ndata: ${open}\n\nevent: closed\ndata: ${JSON.stringify(closed)}\n\n`;
+      if (frames !== lastFrames) {
+        last = open;
+        lastFrames = frames;
+        for (const c of clients) c.raw.write(frames);
       } else {
         for (const c of clients) c.raw.write(': still here\n\n'); // keeps proxies from closing it
       }
@@ -116,7 +150,7 @@ export const incidentRoutes: FastifyPluginAsyncTypebox<IncidentOptions> = async 
       'access-control-allow-origin': '*',
     });
     clients.add(reply);
-    if (last) reply.raw.write(`event: incidents\ndata: ${last}\n\n`);
+    if (lastFrames) reply.raw.write(lastFrames);
     if (!timer) {
       await poll();
       timer = setInterval(poll, pollMs);
@@ -127,6 +161,7 @@ export const incidentRoutes: FastifyPluginAsyncTypebox<IncidentOptions> = async 
         clearInterval(timer);
         timer = null;
         last = '';
+        lastFrames = '';
       }
     });
   });

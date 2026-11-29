@@ -227,6 +227,18 @@ def test_a_restart_before_ingest_is_up_keeps_open_incidents(store):
     assert after.assessment.result.cause is Cause.POWER
 
 
+def test_the_close_reason_reaches_the_dashboard_feed(store):
+    clock = Clock()
+    s = service(store=store, clock=clock)
+    s.rebuild()
+    s.accept(with_uuids(power_outage_on("T5")))
+    clock.now = NOW + timedelta(hours=1)  # past the 45-minute linger
+    s.tick()
+    [closed] = store.latest_verdicts(include_closed_since=NOW)
+    assert closed["closedAt"] is not None
+    assert closed["closeReason"].startswith("still silent after 45 minutes")
+
+
 def test_an_aged_out_incident_is_closed_in_the_database(store):
     clock = Clock()
     s = service(store=store, clock=clock)

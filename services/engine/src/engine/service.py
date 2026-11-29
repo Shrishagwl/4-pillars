@@ -204,14 +204,16 @@ class EngineService:
         still_open = {i.incident_id for i in self.incidents}
         for incident in self._tracker.closed:
             if incident.incident_id in open_before and incident.incident_id not in still_open:
-                self._store.close_incident(incident.incident_id, now)
+                self._store.close_incident(incident.incident_id, now, incident.close_reason)
                 self._saved.pop(incident.incident_id, None)
         if adopt:
             # Open in the database but nothing in the replay matched it: it aged out while
             # we were down.
             adopted = {i.incident_id for i in self.incidents}
             for incident_id in adopt.keys() - adopted:
-                self._store.close_incident(incident_id, now)
+                self._store.close_incident(
+                    incident_id, now, "meters back or past tracking time while the engine was down"
+                )
 
     def _clusters_outside_window(self, clusters) -> list:
         """The clusters of open incidents whose meters are no longer in the window's clusters."""

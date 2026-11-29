@@ -116,3 +116,13 @@ def test_a_dark_meter_lingers_and_picks_up_a_late_move():
     assert incident.assessment.result.cause is Cause.TAMPER
     # A meter that came back closes, and so does anything past the linger time.
     assert lingering.update([event], late, Signals(restored={event.msisdn: late})) == []
+    assert lingering.closed[-1].close_reason == "meters back online"
+
+
+def test_a_closed_incident_says_why():
+    event = silent("T5-M01", 0, 7)
+    tracker = IncidentTracker(TOPOLOGY, linger=timedelta(minutes=45))
+    tracker.update([event], NOW)
+    assert tracker.update([event], NOW + timedelta(minutes=50)) == []  # past the linger
+    [closed] = tracker.closed
+    assert closed.close_reason == "still silent after 45 minutes; no longer tracked by the engine"
