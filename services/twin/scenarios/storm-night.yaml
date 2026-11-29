@@ -1,0 +1,38 @@
+# Story 1, "storm night": a summer storm in the evening. Three transformers trip within ten
+# minutes, a Telstra cell over Brunswick goes down when its battery backup runs out, and two
+# meters happen to fail on their own, all on a noisy evening with plenty of short dropouts.
+# Answer key: three POWER, one NETWORK, two METER_FAULT. The engine should keep them as separate
+# incidents, call each one right, and close the first two power cuts when power comes back
+# while the cell is still down.
+name: storm-night
+description: Three transformers trip within ten minutes, a Brunswick cell goes down and two meters fail on their own, on a noisy evening.
+twin_seed: 42
+duration_min: 240
+faults:
+  - kind: power
+    at_min: 100
+    transformer: random
+    restore_after_min: [30, 45]
+  - kind: power
+    at_min: [103, 106]
+    transformer: random
+    restore_after_min: [30, 45]
+  - kind: power
+    at_min: [107, 110]
+    transformer: random
+    restore_after_min: [90, 120]
+  - kind: network
+    at_min: [104, 108]
+    suburb: Brunswick
+    restore_after_min: [90, 120]
+  - kind: meter
+    at_min: [100, 110]
+    meter: random
+    restore_after_min: [90, 120]
+  - kind: meter
+    at_min: [100, 110]
+    meter: random
+    restore_after_min: [90, 120]
+noise:
+  dropouts_per_hour: 15
+  back_after_min: [1, 15]
