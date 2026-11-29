@@ -41,6 +41,15 @@ hidden: each item is something we hit while testing the prototype like an operat
 - **Very noisy days cost more.** At 60 background dropouts an hour, accuracy drops to about 72%
   and cost rises, because returning SIMs don't always get a fresh location fix
   ([eval/README.md](../../eval/README.md), sensitivity).
+- **A fault under a Telstra outage can't be seen.** If a cell is already down, the meters under it
+  have already lost signal, so a power cut or a broken meter there sends no new Loss of
+  Connectivity event. It shows up only once the network is back. In the storm-night scenario
+  (`services/twin/scenarios/storm-night.yaml`, 5 seeds) the engine got 24 of 30 faults right. The
+  misses were this case, plus a meter fault on a transformer that had also tripped (folded into
+  the power cut) and lone meter faults on a noisy evening called tampering.
+- **A storm night means a long list.** The same scenario gives about 30 incidents, most of them
+  short dropouts. The queue isn't sorted by size or urgency yet, and nothing groups related
+  incidents.
 - **Lone meters are under-confident.** The engine is right more often than it says for single
   meters. That's the safe direction, but it means more manual reviews than needed.
 
