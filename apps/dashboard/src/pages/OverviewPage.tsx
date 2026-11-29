@@ -45,7 +45,7 @@ export function OverviewPage(props: Props) {
           <p className="muted">
             {count(meters.length)} smart meters across {areaName(meters)} ·{' '}
             {lastUpdate
-              ? `updated ${clockWithZone(lastUpdate)}`
+              ? `last change ${clockWithZone(lastUpdate)}`
               : `waiting for the first meter events (${clockWithZone(new Date(now))})`}
           </p>
         </div>
