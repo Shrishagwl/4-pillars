@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0b5fff"/>
+    </marker>
+    <style>
+      .box { fill: #ffffff; stroke: #334155; stroke-width: 2; rx: 12; }
+      .telstra { fill: #eef4ff; stroke: #0b5fff; stroke-width: 2; rx: 12; }
+      .gcp { fill: #f8fafc; stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 8 6; rx: 18; }
+      .title { font-size: 20px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 14px; fill: #475569; }
+      .label { font-size: 14px; fill: #0f172a; }
+      .blue { font-size: 14px; fill: #0b5fff; font-weight: 600; }
+      .stage { font-size: 22px; font-weight: 700; fill: #ffffff; }
+      .line { stroke: #334155; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+      .lineBlue { stroke: #0b5fff; stroke-width: 2.5; fill: none; marker-end: url(#arrowBlue); }
+      .dashed { stroke-dasharray: 7 6; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="900" fill="#ffffff"/>
+  <text x="40" y="52" font-size="30" font-weight="700" fill="#0f172a">4 Pillars: why did these smart meters go silent?</text>
+  <text x="40" y="82" class="sub">Team 4 Pillars, Telstra IoT Fest 2026. Every meter has a Telstra SIM; network signals decide power cut vs network outage vs meter fault vs tamper.</text>
+
+  <!-- Signal -> Insight -> Decision -> Action band -->
+  <rect x="40" y="105" width="370" height="44" rx="10" fill="#0b5fff"/>
+  <text x="225" y="135" text-anchor="middle" class="stage">1. Signal</text>
+  <rect x="420" y="105" width="370" height="44" rx="10" fill="#2563eb"/>
+  <text x="605" y="135" text-anchor="middle" class="stage">2. Insight</text>
+  <rect x="800" y="105" width="370" height="44" rx="10" fill="#4f46e5"/>
+  <text x="985" y="135" text-anchor="middle" class="stage">3. Decision</text>
+  <rect x="1180" y="105" width="380" height="44" rx="10" fill="#7c3aed"/>
+  <text x="1370" y="135" text-anchor="middle" class="stage">4. Action</text>
+
+  <!-- Google Cloud boundary -->
+  <rect x="300" y="180" width="1270" height="520" class="gcp"/>
+  <text x="320" y="688" class="sub" font-weight="700">Google Cloud (australia-southeast2): Cloud Run, Pub/Sub, Cloud SQL, Secret Manager. Same services run locally in Docker Compose.</text>
+
+  <!-- Twin -->
+  <rect x="40" y="250" width="230" height="150" class="box"/>
+  <text x="155" y="285" text-anchor="middle" class="title">Digital twin</text>
+  <text x="155" y="312" text-anchor="middle" class="sub">1,700-2,000 meters, 20 transformers</text>
+  <text x="155" y="334" text-anchor="middle" class="sub">real Melbourne suburbs (ABS)</text>
+  <text x="155" y="356" text-anchor="middle" class="sub">injects faults with a known</text>
+  <text x="155" y="378" text-anchor="middle" class="sub">true cause</text>
+
+  <!-- Telstra APIs -->
+  <rect x="40" y="470" width="230" height="200" class="telstra"/>
+  <text x="155" y="505" text-anchor="middle" class="title" fill="#0b5fff">Telstra network APIs</text>
+  <text x="155" y="535" text-anchor="middle" class="blue">Loss of Connectivity</text>
+  <text x="155" y="560" text-anchor="middle" class="blue">Network Availability</text>
+  <text x="155" y="585" text-anchor="middle" class="blue">Location Verification</text>
+  <text x="155" y="618" text-anchor="middle" class="sub">TDev sandbox, or telstra-fake</text>
+  <text x="155" y="640" text-anchor="middle" class="sub">(same contracts, plays the twin)</text>
+
+  <!-- ingest -->
+  <rect x="340" y="250" width="260" height="150" class="box"/>
+  <text x="470" y="285" text-anchor="middle" class="title">ingest-api</text>
+  <text x="470" y="312" text-anchor="middle" class="sub">receives LoC callbacks</text>
+  <text x="470" y="334" text-anchor="middle" class="sub">stores events (Cloud SQL)</text>
+  <text x="470" y="356" text-anchor="middle" class="sub">serves incidents + live feed</text>
+  <text x="470" y="378" text-anchor="middle" class="sub">TypeScript, public URL</text>
+
+  <!-- pubsub -->
+  <rect x="650" y="285" width="170" height="80" class="box"/>
+  <text x="735" y="320" text-anchor="middle" class="title">Pub/Sub</text>
+  <text x="735" y="345" text-anchor="middle" class="sub">meter-silent</text>
+
+  <!-- engine -->
+  <rect x="870" y="230" width="320" height="230" class="box" stroke-width="3"/>
+  <text x="1030" y="265" text-anchor="middle" class="title">engine</text>
+  <text x="1030" y="292" text-anchor="middle" class="label">groups meters that went quiet together</text>
+  <text x="1030" y="316" text-anchor="middle" class="label">clues: last gasp, transformer, suburb</text>
+  <text x="1030" y="340" text-anchor="middle" class="label">outage, SIM location, spread</text>
+  <text x="1030" y="364" text-anchor="middle" class="label">scores 4 causes (calibrated Bayes)</text>
+  <text x="1030" y="388" text-anchor="middle" class="label">picks the cheapest action by</text>
+  <text x="1030" y="412" text-anchor="middle" class="label">expected cost + gives the evidence</text>
+  <text x="1030" y="440" text-anchor="middle" class="sub">Python, re-scores every 30 s</text>
+
+  <!-- gateway -->
+  <rect x="340" y="500" width="260" height="150" class="box"/>
+  <text x="470" y="535" text-anchor="middle" class="title">telstra-gateway</text>
+  <text x="470" y="562" text-anchor="middle" class="sub">the only thing that calls Telstra</text>
+  <text x="470" y="584" text-anchor="middle" class="sub">token, headers, retries, cache</text>
+  <text x="470" y="606" text-anchor="middle" class="sub">fake / sandbox / real switch</text>
+  <text x="470" y="628" text-anchor="middle" class="sub">TypeScript, private</text>
+
+  <!-- db -->
+  <rect x="870" y="540" width="320" height="110" class="box"/>
+  <text x="1030" y="578" text-anchor="middle" class="title">Postgres (Cloud SQL)</text>
+  <text x="1030" y="605" text-anchor="middle" class="sub">events, incidents, verdicts</text>
+  <text x="1030" y="627" text-anchor="middle" class="sub">engine rebuilds after a restart</text>
+
+  <!-- dashboard / actions -->
+  <rect x="1250" y="230" width="300" height="230" class="box"/>
+  <text x="1400" y="265" text-anchor="middle" class="title">Dashboard (React)</text>
+  <text x="1400" y="292" text-anchor="middle" class="label">map of live incidents</text>
+  <text x="1400" y="316" text-anchor="middle" class="label">verdict, confidence, evidence</text>
+  <text x="1400" y="340" text-anchor="middle" class="label">plain-English summary</text>
+  <text x="1400" y="364" text-anchor="middle" class="label">$ saved vs sending a crew</text>
+  <text x="1400" y="400" text-anchor="middle" class="sub">Actions: power crew, technician,</text>
+  <text x="1400" y="422" text-anchor="middle" class="sub">tamper team, wait for Telstra,</text>
+  <text x="1400" y="444" text-anchor="middle" class="sub">hold and recheck, human review</text>
+
+  <!-- eval -->
+  <rect x="1250" y="520" width="300" height="130" class="box"/>
+  <text x="1400" y="555" text-anchor="middle" class="title">Evaluation (offline)</text>
+  <text x="1400" y="582" text-anchor="middle" class="sub">runs twin + engine as libraries</text>
+  <text x="1400" y="604" text-anchor="middle" class="sub">thousands of seeded runs, held out</text>
+  <text x="1400" y="626" text-anchor="middle" class="sub">vs baselines, with 95% ranges</text>
+
+  <!-- arrows -->
+  <path d="M155,400 L155,470" class="line"/>
+  <text x="165" y="442" class="sub">meters drop off</text>
+  <path d="M270,500 L312,500 L312,360 L340,360" class="lineBlue"/>
+  <text x="318" y="445" class="blue">LoC</text>
+  <text x="318" y="463" class="blue">callback</text>
+  <path d="M600,325 L650,325" class="line"/>
+  <path d="M820,325 L870,325" class="line"/>
+  <path d="M960,460 C960,500 700,520 600,560" class="line"/>
+  <text x="705" y="545" class="sub">outage in this suburb?</text>
+  <text x="705" y="564" class="sub">SIM still at its meter?</text>
+  <path d="M340,590 L270,590" class="lineBlue"/>
+  <text x="308" y="615" class="blue" font-size="13">NA, LV</text>
+  <path d="M1030,460 L1030,540" class="line"/>
+  <path d="M600,265 C800,190 1150,190 1250,265" class="line"/>
+  <text x="860" y="196" class="sub">incidents + live updates (SSE)</text>
+  <path d="M1250,585 L1190,330" class="line dashed"/>
+
+  <!-- results strip -->
+  <rect x="40" y="730" width="1520" height="140" rx="14" fill="#f1f5f9"/>
+  <text x="70" y="770" font-size="22" font-weight="700" fill="#0f172a">Measured on held-out runs (seeds and grid layouts the model never saw)</text>
+  <text x="70" y="806" font-size="18" fill="#0f172a">98-99% of incidents get the right cause (every fault type 96% or better)  ·  power cuts called in a median of 30 s</text>
+  <text x="70" y="840" font-size="18" fill="#0f172a">$56-72 avoidable cost per incident, vs about $2,900 for "send someone to every silent meter" and $115-123 for our own first version</text>
+</svg>
