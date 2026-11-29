@@ -47,12 +47,25 @@ export function normalizeEventTime(value: unknown): string | null {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
     // Below 1e11 it can only be seconds (1e11 s is the year 5138).
     const ms = value < 1e11 ? value * 1000 : value;
-    return new Date(ms).toISOString();
+    const parsed = new Date(ms);
+    return Number.isNaN(parsed.getTime()) || parsed.getUTCFullYear() > 9999
+      ? null
+      : parsed.toISOString();
   }
   if (typeof value !== 'string') return null;
   const m = ISO_DATE_TIME.exec(value.trim());
   if (!m) return null;
-  const [, date, time = '', zone] = m;
+  const [, date = '', time = '', zone] = m;
+  // Date silently rolls February 30 and 24:00 into another day. Reject these before parsing.
+  const [year = 0, month = 0, day = 0] = date.split('-').map(Number);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const [hour = 24, minute = 60, second = 0] = time
+    .split(':')
+    .map((part) => Number.parseInt(part, 10));
+  if (day < 1 || day > (days[month - 1] ?? 0) || hour > 23 || minute > 59 || second > 59) {
+    return null;
+  }
   let offset = 'Z';
   if (zone && zone.toUpperCase() !== 'Z') {
     const sign = zone[0];
@@ -60,7 +73,11 @@ export function normalizeEventTime(value: unknown): string | null {
     offset = `${sign}${rest.slice(0, 2)}:${rest.slice(2, 4) || '00'}`;
   }
   const parsed = new Date(`${date}T${time.length === 5 ? `${time}:00` : time}${offset}`);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  return Number.isNaN(parsed.getTime()) ||
+    parsed.getUTCFullYear() < 0 ||
+    parsed.getUTCFullYear() > 9999
+    ? null
+    : parsed.toISOString();
 }
 
 /** "DEREGISTERED (AMF)", "DEREGISTERED_AMF" and "deregistered amf" all become DEREGISTERED_AMF. */
