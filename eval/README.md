@@ -127,7 +127,7 @@ now sits on real suburbs (#26) and uses calibrated settings (#23).
   day (3 seeds), and duplicated, shuffled events. v3 gets every fault right in all of them.
 - **Calibration**: see the held-out reliability above (current), and
   [docs/engine-v3.md](../docs/engine-v3.md) for how confidence is produced.
-- **"Not checked" is not evidence** (#NNN): when the engine didn't ask a Telstra API (the gateway
+- **"Not checked" is not evidence** (#106): when the engine didn't ask a Telstra API (the gateway
   was down, or Location Verification isn't asked for groups of 4 or more meters), that clue is
   now left out instead of scored as a value. Scoring it leaked group size into the model and made
   four unrelated dropouts on a noisy day look like a 100%-sure network outage. Held-out results
