@@ -1,0 +1,17 @@
+# Submission pack (Telstra IoT Fest 2026, team 4 Pillars, entry D1790)
+
+What the judges asked for, and where it is:
+
+| Deliverable | File |
+|---|---|
+| Working prototype | This repo. Backend runs on Google Cloud Run; everything runs locally with `docker compose up` (see the main README) |
+| Architecture diagram | [architecture.png](architecture.png) ([SVG](architecture.svg)) |
+| How the APIs and signals drive the system | [how-the-apis-drive-it.md](how-the-apis-drive-it.md) |
+| Real-world use case, outcomes and impact | [use-case-and-impact.md](use-case-and-impact.md) |
+| Elevator pitch | [elevator-pitch.md](elevator-pitch.md) |
+| Demo video | Script: [video-script.md](video-script.md) |
+
+The detail behind the numbers: [eval/README.md](../../eval/README.md) (all results),
+[docs/engine-v3.md](../engine-v3.md) (how the engine decides),
+[docs/decision-costs.md](../decision-costs.md) (where every dollar figure comes from) and
+[docs/twin-calibration.md](../twin-calibration.md) (where the simulation's settings come from).

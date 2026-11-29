@@ -30,11 +30,15 @@ flowchart LR
   eval[eval<br/>Python, offline] -. runs twin + engine as libraries .-> engine
 ```
 
-On Google Cloud each service runs on Cloud Run, ingest-api → engine goes over Pub/Sub, secrets live in Secret Manager, Postgres is Cloud SQL, and the dashboard is on Firebase Hosting. Locally, Docker Compose runs all of it offline.
+On Google Cloud each backend service runs on Cloud Run, ingest-api → engine goes over Pub/Sub, secrets live in Secret Manager and Postgres is Cloud SQL. The dashboard is planned for Firebase Hosting (#44); for now it runs locally. Locally, Docker Compose runs all of it offline.
 
-For backend infrastructure, GitHub OIDC deployment, Neon/Cloud SQL setup and rollback, see
-[the GCP deployment guide](docs/gcp-deployment.md). Cloud provisioning requires explicit approval;
-the dashboard remains on Firebase Hosting. Pub/Sub publishing is still tracked in #22.
+For backend infrastructure, GitHub OIDC deployment, Cloud SQL setup and rollback, see
+[the GCP deployment guide](docs/gcp-deployment.md). Every push to main deploys the backends, and
+the same four live fault cases give the same verdicts on Cloud Run as in the library
+([eval/results/live_vs_library_cloud.md](eval/results/live_vs_library_cloud.md)).
+
+The hackathon submission (architecture diagram, API write-up, use case and results, pitch, video
+script) is in [docs/submission](docs/submission/README.md).
 
 | Service | Language | Port | What it does |
 |---|---|---|---|
