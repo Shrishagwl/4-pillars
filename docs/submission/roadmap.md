@@ -27,6 +27,10 @@ hidden: each item is something we hit while testing the prototype like an operat
   scenarios are started from the twin's API.
 - **The action history is stored but not shown in full.** The API returns every verdict and
   action for an incident; the dashboard doesn't have a timeline view for it yet.
+- **No export for revenue protection.** They can filter the queue to tampers and read each
+  incident's evidence, including the Location Verification answer, but there's no list to export
+  or print for a manager. A CSV of tamper incidents with their evidence and history would be the
+  cheap version.
 - **Only one area.** The map, the meter list and the models cover four neighbouring suburbs.
   Adding a suburb means loading its meters; nothing is hard-coded. But we haven't tested a
   network of hundreds of thousands of meters.
