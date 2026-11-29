@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Toaster, toast } from 'sonner';
 import { TopNav } from './components/TopNav.tsx';
+import { ConceptPage } from './concept/ConceptPage.tsx';
 import { OVERRIDE, recordAction, type Saved, UNDO, wasActedOn } from './data/actions.ts';
 import { useDashboardData } from './data/source.ts';
 import { EvaluationPage } from './pages/EvaluationPage.tsx';
@@ -29,6 +30,8 @@ function warnIfNotSaved(result: Saved) {
     });
   }
 }
+
+const CONCEPT = new URLSearchParams(window.location.search).has('concept');
 
 export default function App() {
   // Mock data by default; the live backend when built with VITE_DATA_SOURCE=api.
@@ -120,6 +123,24 @@ export default function App() {
     if (id) setSelectedId(id);
     setView(nextView);
   };
+
+  // Design concept (?concept): same data and actions, high-performance HMI look.
+  if (CONCEPT) {
+    return (
+      <>
+        <Toaster position="bottom-right" toastOptions={{ className: 'toast' }} />
+        <ConceptPage
+          meters={data.meters}
+          incidents={data.incidents}
+          now={now}
+          live={data.ready && !data.error}
+          isDone={isDone}
+          doneText={doneText}
+          onAct={act}
+        />
+      </>
+    );
+  }
 
   return (
     <div className="app">

@@ -1,0 +1,298 @@
+/* Concept: high-performance HMI (ISA-101) outage desk. Grey canvas; colour only for priority. */
+
+.concept {
+  --cx-bg: #e6e7e9; /* neutral grey canvas, low glare */
+  --cx-panel: #f4f4f5;
+  --cx-line: #cfd2d6;
+  --cx-ink: #1d2128;
+  --cx-dim: #5b616b;
+  --cx-act: #c4161c;
+  --cx-wait: #b7791f;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--cx-bg);
+  color: var(--cx-ink);
+  font-size: 15px;
+}
+
+.cx-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-dim {
+  color: var(--cx-dim);
+}
+
+.cx-small {
+  font-size: 14px;
+  margin: 0;
+}
+
+/* ---- top bar: one dense line, like a control-room status bar ---- */
+.cx-bar {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 10px 24px;
+  background: var(--cx-panel);
+  border-bottom: 1px solid var(--cx-line);
+}
+
+.cx-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.cx-brand svg {
+  fill: var(--cx-ink);
+}
+
+.cx-counts {
+  display: flex;
+  gap: 24px;
+  flex: 1;
+  align-items: baseline;
+}
+
+.cx-count {
+  color: var(--cx-dim);
+}
+
+.cx-count b {
+  font-size: 18px;
+  margin-right: 2px;
+}
+
+.cx-count--act,
+.cx-count--act b {
+  color: var(--cx-act);
+  font-weight: 700;
+}
+
+.cx-count--wait b {
+  color: var(--cx-wait);
+}
+
+.cx-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.cx-live i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4a8f5c; /* muted: normal state is not a "moment" */
+}
+
+.cx-live--down {
+  color: var(--cx-act);
+  font-weight: 700;
+}
+
+.cx-live--down i {
+  background: var(--cx-act);
+}
+
+/* ---- main split: the alarm list leads, the map and the decision follow ---- */
+.cx-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(420px, 1fr);
+  min-height: 0;
+}
+
+.cx-alarms {
+  border-right: 1px solid var(--cx-line);
+  overflow-y: auto;
+}
+
+.cx-alarms__head,
+.cx-row {
+  display: grid;
+  grid-template-columns: 6px 64px minmax(120px, 1.2fr) minmax(130px, 1fr) 64px 56px minmax(
+      150px,
+      1.3fr
+    );
+  gap: 12px;
+  align-items: center;
+  padding: 0 24px 0 0;
+}
+
+.cx-alarms__head {
+  position: sticky;
+  top: 0;
+  padding-top: 10px;
+  padding-bottom: 8px;
+  background: var(--cx-bg);
+  border-bottom: 1px solid var(--cx-line);
+  font-size: 13px;
+  color: var(--cx-dim);
+}
+
+.cx-alarms ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cx-row {
+  width: 100%;
+  min-height: 44px;
+  border: none;
+  border-bottom: 1px solid var(--cx-line);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cx-row:hover {
+  background: #dcdee1;
+}
+
+.cx-row:focus-visible {
+  outline: 2px solid var(--cx-ink);
+  outline-offset: -2px;
+}
+
+.cx-row--on {
+  background: var(--cx-panel);
+  box-shadow: inset 0 0 0 1px var(--cx-ink);
+}
+
+.cx-pri {
+  align-self: stretch;
+}
+
+.cx-row--done {
+  color: var(--cx-dim);
+}
+
+.cx-row--act .cx-rec {
+  color: var(--cx-act);
+  font-weight: 700;
+}
+
+.cx-area {
+  font-weight: 600;
+}
+
+.cx-cause {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cx-num {
+  text-align: right;
+}
+
+.cx-normal {
+  padding: 14px 24px 14px 18px;
+  color: var(--cx-dim);
+  border-left: 6px solid #b5b9bf; /* grey: the normal state */
+  border-bottom: 1px solid var(--cx-line);
+}
+
+/* ---- side: small map, then the decision ---- */
+.cx-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--cx-panel);
+}
+
+.cx-map {
+  position: relative;
+  height: 260px;
+  flex: none;
+  border-bottom: 1px solid var(--cx-line);
+}
+
+.cx-map .meter-map .leaflet-tile-pane {
+  filter: grayscale(1) contrast(0.7) brightness(1.1);
+  opacity: 0.6;
+}
+
+.cx-decision {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 24px 24px;
+}
+
+.cx-rec-big {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.cx-act {
+  align-self: flex-start;
+  padding: 10px 18px;
+  border: 1px solid var(--cx-ink);
+  border-radius: 3px;
+  background: var(--cx-panel);
+  color: var(--cx-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cx-act--act {
+  background: var(--cx-act);
+  border-color: var(--cx-act);
+  color: #fff;
+}
+
+.cx-act:disabled {
+  cursor: default;
+  color: var(--cx-dim);
+  border-color: var(--cx-line);
+}
+
+.cx-h {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cx-dim);
+}
+
+.cx-why {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.cx-why div {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 12px;
+}
+
+.cx-why dt {
+  color: var(--cx-dim);
+}
+
+.cx-why dd {
+  margin: 0;
+}
+
+/* The timeline component brings its own card; flatten it into this panel. */
+.cx-decision .timeline {
+  padding: 12px 0 0;
+  border: none;
+  border-top: 1px solid var(--cx-line);
+  border-radius: 0;
+  background: none;
+}

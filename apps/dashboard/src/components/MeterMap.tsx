@@ -20,6 +20,8 @@ interface Props {
   onSelect?: (incidentId: string) => void;
   /** When set, the map zooms to this one incident and cannot be dragged (the mini map). */
   focusId?: string;
+  /** Colour for an incident's area and meters; by default its cause's colour. */
+  colorOf?: (incident: Incident) => string;
 }
 
 interface Cluster {
@@ -34,7 +36,8 @@ const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
-export function MeterMap({ meters, incidents, selectedId, onSelect, focusId }: Props) {
+export function MeterMap({ meters, incidents, selectedId, onSelect, focusId, colorOf }: Props) {
+  const paint = colorOf ?? ((i: Incident) => CAUSE_STYLE[i.cause].color);
   // useMemo means "only redo this work when meters or incidents change", not on every render.
   const { incidentOf, clusters } = useMemo(
     () => buildClusters(meters, incidents),
@@ -68,7 +71,7 @@ export function MeterMap({ meters, incidents, selectedId, onSelect, focusId }: P
 
       {/* Incident areas first, so the meter dots are drawn on top of them. */}
       {clusters.map(({ incident, center, radiusM }) => {
-        const color = CAUSE_STYLE[incident.cause].color;
+        const color = paint(incident);
         const selected = incident.incidentId === selectedId;
         return (
           <Circle
@@ -98,7 +101,7 @@ export function MeterMap({ meters, incidents, selectedId, onSelect, focusId }: P
             interactive={false}
             pathOptions={{
               stroke: false,
-              fillColor: incident ? CAUSE_STYLE[incident.cause].color : ONLINE_COLOR,
+              fillColor: incident ? paint(incident) : ONLINE_COLOR,
               fillOpacity: incident ? 0.95 : 0.55,
             }}
           />
