@@ -39,6 +39,17 @@ export function clockTime(iso: string): string {
   });
 }
 
+/** An ISO date or Date -> "07:52 AEDT", always in Melbourne time with the zone shown. */
+export function clockWithZone(when: string | Date): string {
+  return new Date(when).toLocaleTimeString('en-AU', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Australia/Melbourne',
+    timeZoneName: 'short',
+  });
+}
+
 /** Milliseconds -> "2m 40s" */
 export function duration(ms: number): string {
   const totalSeconds = Math.round(ms / 1000);
