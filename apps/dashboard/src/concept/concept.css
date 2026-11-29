@@ -11,15 +11,16 @@
   --ink-2: #464a5c;
   --ink-3: #6e7182;
   --blue: #0d54ff;
-  --blue-deep: #1a326e;
-  --blue-wash: rgb(13 84 255 / 0.06);
-  --blue-wash-2: rgb(13 84 255 / 0.11);
+  --blue-deep: #1a2e61; /* Sky 80 */
+  --blue-wash: rgb(216 240 254 / 0.55); /* Sky 20, light */
+  --blue-wash-2: #d8f0fe; /* Sky 20 */
   --blue-soft: #6ccbfe;
-  --sand: #fbf8f3;
+  --sand: #fef9ef; /* Sand 20 */
+  --sand-40: #f5ede2; /* Sand 40 */
   --white: #ffffff;
   --field: #f2f2f7;
-  --line: rgb(128 128 135 / 0.22);
-  --line-2: rgb(128 128 135 / 0.38);
+  --line: rgb(212 205 195 / 0.7); /* Sand 60, warm */
+  --line-2: #d4cdc3; /* Sand 60 */
   --r: 8px;
   --r-sm: 6px;
 
@@ -37,7 +38,7 @@
   color: var(--ink);
   font-family: var(--text);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.4; /* playbook: 120% for print; a little more for small screen text */
 }
 
 .tx button {
@@ -96,8 +97,7 @@
 .tx-lockup__name {
   font-family: var(--display);
   font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 500;
 }
 
 /* Active view = navy filled pill, like Telstra's "Personal" tab. */
@@ -114,7 +114,7 @@
   border: none;
   border-radius: 999px;
   background: none;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -208,9 +208,8 @@
 .tx-h {
   margin: 0;
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--ink-3);
+  font-weight: 500;
+  color: var(--blue-deep); /* Sky 80, as the playbook uses for subheads */
 }
 
 .tx-dot {
@@ -249,8 +248,7 @@
   margin: 0;
   font-family: var(--display);
   font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 500;
 }
 
 .tx-title--big {
@@ -288,7 +286,7 @@
   border-radius: 999px;
   background: var(--white);
   color: var(--blue);
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -609,7 +607,7 @@
   margin: 0;
   font-family: var(--display);
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.3;
 }
 
@@ -768,8 +766,8 @@
   gap: 6px;
   padding: 14px 16px;
   border-radius: var(--r);
-  background: var(--sand);
-  border: 1px solid var(--line);
+  background: var(--sand-40);
+  border: none;
 }
 
 .tx-label {
@@ -782,7 +780,7 @@
   margin: 0;
   font-family: var(--display);
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.25;
 }
 
