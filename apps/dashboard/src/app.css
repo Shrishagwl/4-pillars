@@ -427,6 +427,12 @@
   font-family: inherit;
 }
 
+/* Light grey streets, like the old basemap: the coloured meters and incidents are the point. */
+.meter-map .leaflet-tile-pane {
+  filter: grayscale(1) brightness(1.08) contrast(0.85);
+  opacity: 0.85;
+}
+
 .map-overlay {
   position: absolute;
   z-index: 1000; /* above Leaflet's layers (400) but below the nav */
