@@ -5,6 +5,7 @@ every incident: meters, where, timing, reason codes, Outage API, why this cause,
 """
 
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from .clues import Clues
 from .clustering import Cluster
@@ -29,8 +30,12 @@ def _names(items: list[str]) -> str:
     return f"{shown} and {extra} more" if extra > 0 else shown
 
 
+# Times on screen are Melbourne time with the zone, like the dashboard (AEDT in summer).
+LOCAL = ZoneInfo("Australia/Melbourne")
+
+
 def _clock(when: datetime) -> str:
-    return when.strftime("%H:%M:%S")
+    return when.astimezone(LOCAL).strftime("%H:%M:%S %Z")
 
 
 def build_evidence(

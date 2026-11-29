@@ -52,3 +52,20 @@ def test_to_verdict_matches_the_shared_contract():
     assert verdict.action is Action.DISPATCH_POWER_CREW
     assert len(verdict.evidence) == 7
     assert verdict.model_dump(mode="json")["updatedAt"].startswith("2026-11-12T10:00:00")
+
+
+def test_times_are_melbourne_time_with_the_zone():
+    # The dashboard shows AEDT/AEST, so the evidence does too (not UTC).
+    from datetime import UTC, datetime
+
+    from engine.evidence import _clock
+
+    assert _clock(datetime(2026, 11, 12, 10, 0, 5, tzinfo=UTC)) == "21:00:05 AEDT"  # summer
+    assert _clock(datetime(2026, 6, 12, 10, 0, 5, tzinfo=UTC)) == "20:00:05 AEST"  # winter
+    [a] = assess(power_outage_on("T5"), TOPOLOGY, NOW)
+    timing = next(
+        line
+        for line in build_evidence(a.cluster, a.clues, a.result, a.decision)
+        if line.startswith("Timing")
+    )
+    assert "AEDT" in timing
