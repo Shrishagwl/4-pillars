@@ -67,15 +67,23 @@ def _duration(c: Clues) -> str:
     return _bucket(c.spread_seconds, (30, 120), ("<30 s", "30 s-2 min", "2 min+"))
 
 
+# "Not checked" means the engine didn't ask (the gateway was down, or Location Verification is
+# only asked for groups of 3 meters or fewer). It says nothing about the cause, so it is scored as
+# missing: left out, with the asked buckets compared only among runs where it was asked. Scoring
+# it as a value leaked group size ("location not checked" = 4+ meters = looks like a network
+# outage) and made confidence jump whenever an answer went missing.
+MISSING = "not checked"
+
+
 def _outage(c: Clues) -> str:
     if c.outage_share is None:
-        return "not checked"
+        return MISSING
     return _bucket(c.outage_share, (0.01, 0.5), ("not listed", "partly listed", "listed"))
 
 
 def _location(c: Clues) -> str:
     if c.location_mismatch_share is None:
-        return "not checked"
+        return MISSING
     return "moved" if c.location_mismatch_share >= 0.5 else "in place"
 
 
@@ -89,6 +97,41 @@ FEATURES = {
     "duration": (_duration, ("<30 s", "30 s-2 min", "2 min+")),
     "outage": (_outage, ("not checked", "not listed", "partly listed", "listed")),
     "location": (_location, ("not checked", "in place", "moved")),
+}
+
+
+# How each clue reads on the dashboard. The bucket names above are for the model; an operator
+# or a Telstra person shouldn't have to decode "detached = none".
+CLUE_WORDS = {
+    "size": {"1": "only one meter", "2-5": "2 to 5 meters", "6-30": "6 to 30 meters",
+             "31+": "more than 30 meters"},
+    "worst_transformer": {
+        "<5%": "under 5% of any transformer's meters are silent",
+        "5-40%": "5-40% of the worst-hit transformer's meters are silent",
+        "40-80%": "40-80% of the worst-hit transformer's meters are silent",
+        "80%+": "over 80% of the worst-hit transformer's meters are silent",
+    },
+    "spread_across": {"1 transformer": "all on one transformer", "2": "on 2 transformers",
+                      "3+": "across 3 or more transformers"},
+    "burst": {"<25%": "under 25% dropped together", "25-50%": "25-50% dropped together",
+              "50-75%": "50-75% dropped together", "75%+": "over 75% dropped together"},
+    "detached": {"none": "no last gasp (the power-loss signal)", "<50%": "a few last gasps",
+                 "50%+": "most sent a last gasp (the power-loss signal)"},
+    "duration": {"<30 s": "all dropped within 30 s",
+                 "30 s-2 min": "drops spread over 30 s to 2 min",
+                 "2 min+": "drops spread over more than 2 min"},
+    "outage": {"not listed": "Telstra lists no outage here",
+               "partly listed": "Telstra lists an outage for some of them",
+               "listed": "Telstra lists an outage here"},
+    "location": {"in place": "the SIM is at the meter's address", "moved": "the SIM has moved"},
+}  # fmt: skip
+# Only clues that make the winner at least 1.1x more likely than the runner-up are listed.
+MIN_PULL = math.log(1.1)
+CAUSE_NAMES = {
+    Cause.POWER: "a power outage",
+    Cause.NETWORK: "a network outage",
+    Cause.METER_FAULT: "a meter fault",
+    Cause.TAMPER: "tampering",
 }
 
 
@@ -148,13 +191,20 @@ class NaiveBayes:
     def _log_likelihood(self, cause: Cause, feature: str, bucket: str) -> float:
         """log P(bucket | cause), smoothed."""
         buckets = FEATURES[feature][1]
-        seen = self.bucket_counts[cause][feature].get(bucket, 0)
-        return math.log(
-            (seen + self.alpha) / (self.cause_counts[cause] + self.alpha * len(buckets))
-        )
+        counts = self.bucket_counts[cause][feature]
+        seen = counts.get(bucket, 0)
+        total, k = self.cause_counts[cause], len(buckets)
+        if MISSING in buckets:
+            # P(bucket | cause, the clue was asked): drop the runs where it wasn't.
+            total -= counts.get(MISSING, 0)
+            k -= 1
+        return math.log((seen + self.alpha) / (total + self.alpha * k))
+
+    def _observed(self, clues: Clues) -> dict[str, str]:
+        return {n: b for n, b in featurise(clues, self.dropped).items() if b != MISSING}
 
     def probabilities(self, clues: Clues) -> dict[Cause, float]:
-        features = featurise(clues, self.dropped)
+        features = self._observed(clues)
         log_scores = {
             cause: self._log_prior(cause)
             + sum(self._log_likelihood(cause, name, bucket) for name, bucket in features.items())
@@ -200,7 +250,7 @@ class NaiveBayes:
         cause, runner_up = ranked[0], ranked[1]
 
         # The clues that pushed hardest towards this cause and away from the runner-up.
-        features = featurise(clues, self.dropped)
+        features = self._observed(clues)
         pull = {
             name: self._log_likelihood(cause, name, bucket)
             - self._log_likelihood(runner_up, name, bucket)
@@ -208,10 +258,10 @@ class NaiveBayes:
         }
         strongest = sorted(pull, key=pull.get, reverse=True)[:3]
         reasons = tuple(
-            f"{name} = {features[name]} is {math.exp(pull[name]):.1f}x more common in {cause} "
-            f"than in {runner_up}"
+            f"{CLUE_WORDS[name][features[name]]}: {math.exp(pull[name]):.1f}x more likely with "
+            f"{CAUSE_NAMES[cause]} than {CAUSE_NAMES[runner_up]}"
             for name in strongest
-            if pull[name] > 0
+            if pull[name] > MIN_PULL  # a clue that barely leans either way isn't a reason
         )
         return RuleResult(cause, probabilities[cause], probabilities, "naive-bayes", reasons)
 

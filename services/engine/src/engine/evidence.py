@@ -7,7 +7,7 @@ every incident: meters, where, timing, reason codes, Outage API, why this cause,
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from .clues import Clues
+from .clues import LOCATION_CHECK_MAX_METERS, Clues
 from .clustering import Cluster
 from .contracts import ReasonGroup, Verdict
 from .decision import Decision
@@ -64,8 +64,13 @@ def build_evidence(
     elif clues.outage_share == 0:
         lines.append("Outage API: no outage listed for these meters")
     else:
-        lines.append(f"Outage API: outage listed, covering {clues.outage_share:.0%} of the cluster")
+        lines.append(
+            f"Outage API: outage listed, covering {clues.outage_share:.0%} of these meters"
+        )
 
+    if clues.location_mismatch_share is None and clues.meter_count <= LOCATION_CHECK_MAX_METERS:
+        # Asked for small groups only; say so when the answer didn't come (gateway down).
+        lines.append("Location Verification: not checked yet")
     if clues.location_mismatch_share is not None:
         moved = clues.location_mismatch_share
         lines.append(
@@ -73,11 +78,15 @@ def build_evidence(
             + ("SIM is at the meter's address" if moved == 0 else f"{moved:.0%} of SIMs have moved")
         )
 
-    lines.append(
-        f"Verdict: {result.cause} at {result.confidence:.0%} (rule '{result.rule}': "
-        + "; ".join(result.reasons)
-        + ")"
-    )
+    # The trained model's reasons are already plain English; its name ("naive-bayes") means
+    # nothing to an operator, so only the hand-written rules (v1) still name themselves.
+    why = "; ".join(result.reasons)
+    if result.rule == "naive-bayes":
+        lines.append(f"Verdict: {result.cause} at {result.confidence:.0%} ({why})")
+    else:
+        lines.append(
+            f"Verdict: {result.cause} at {result.confidence:.0%} (rule '{result.rule}': {why})"
+        )
     lines.append(f"Action: {decision.action} ({decision.reason})")
     return lines
 

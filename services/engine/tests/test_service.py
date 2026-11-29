@@ -11,6 +11,7 @@ from test_pipeline import METERS, NOW, network_outage_in_carlton, power_outage_o
 from engine import db
 from engine.contracts import Cause
 from engine.gateway import Gateway
+from engine.rules import RuleResult
 from engine.service import EngineService
 from engine.store import EngineStore
 from engine.topology import Meter
@@ -179,6 +180,58 @@ def test_first_verdict_time_stays_put_when_the_verdict_changes(store):
     assert latest["updatedAt"] != latest["firstVerdictAt"]
 
 
+sure_of_meter_fault = {c: 0.9 if c is Cause.METER_FAULT else 0.1 / 3 for c in Cause}
+
+
+def test_first_action_time_is_when_the_hold_ended_not_when_it_started(store):
+    # A lone meter is held first (a verdict straight away, but "wait"); the first real
+    # recommendation comes when the hold ends. That's the time the operator waited.
+    clock = Clock()
+
+    def fairly_sure_meter_fault(_clues):
+        return RuleResult(Cause.METER_FAULT, 0.9, sure_of_meter_fault, "test", ())
+
+    s = EngineService(
+        lambda: list(METERS), store=store, clock=clock, scorer=fairly_sure_meter_fault
+    )
+    s.rebuild()
+    s.accept(with_uuids([silent("T1-M03", 0, 7)]))
+    [held] = store.latest_verdicts()
+    assert held["action"] == "HOLD_AND_RECHECK"
+    assert held["firstVerdictAt"] == NOW.isoformat() and held["firstActionAt"] is None
+    assert s.incidents[0].first_action_at is None
+
+    clock.now = NOW + timedelta(minutes=16)  # past the 15-minute hold, still silent
+    s.tick()
+    [acted] = store.latest_verdicts()
+    assert acted["action"] != "HOLD_AND_RECHECK"
+    assert acted["firstActionAt"] == clock.now.isoformat()
+    assert s.incidents[0].first_action_at == clock.now
+
+
+def test_a_restart_keeps_incidents_whose_meters_went_quiet_over_15_minutes_ago(store):
+    # Seen live: restarting the engine closed every incident older than the 15-minute window as
+    # "past tracking time while the engine was down", although its meters were still silent and
+    # a running engine keeps them open for 45 minutes.
+    clock = Clock()
+    first = service(store=store, clock=clock)
+    first.rebuild()
+    first.accept(with_uuids(power_outage_on("T5")))
+    clock.now = NOW + timedelta(minutes=20)
+    first.tick()
+    [before] = first.incidents  # out of the window, still tracked
+
+    second = service(store=store, clock=clock)  # restart 20 minutes in
+    second.rebuild()
+    [after] = second.incidents
+    assert after.incident_id == before.incident_id
+    assert count(store, "SELECT count(*) FROM engine.incidents WHERE closed_at IS NULL") == 1
+
+    clock.now = NOW + timedelta(hours=1)  # and it still closes on time afterwards
+    second.tick()
+    assert second.incidents == []
+
+
 def test_a_restart_rebuilds_from_the_database_and_keeps_the_incident_id(store):
     clock = Clock()
     first = service(store=store, clock=clock)
@@ -237,6 +290,40 @@ def test_the_close_reason_reaches_the_dashboard_feed(store):
     [closed] = store.latest_verdicts(include_closed_since=NOW)
     assert closed["closedAt"] is not None
     assert closed["closeReason"].startswith("still silent after 45 minutes")
+
+
+def test_the_store_reconnects_after_the_database_drops_the_connection():
+    # Seen live: restarting Postgres closed the engine's one connection and every query after
+    # that failed ("the connection is closed") until the engine itself was restarted.
+    if not URL:
+        pytest.skip("TEST_DATABASE_URL not set")
+    with psycopg.connect(URL, autocommit=True) as conn:
+        conn.execute("DROP SCHEMA IF EXISTS engine CASCADE")
+        db.migrate(conn)
+    s = EngineStore(psycopg.connect(URL), reconnect=lambda: psycopg.connect(URL))
+    pid = s._conn.info.backend_pid
+    with psycopg.connect(URL, autocommit=True) as admin:
+        admin.execute("SELECT pg_terminate_backend(%s)", (pid,))
+    with pytest.raises(psycopg.OperationalError):
+        s.highest_incident_number()  # this one hits the dead connection
+    assert s.highest_incident_number() == 0  # and this one reconnects
+    s._conn.close()
+
+
+def test_history_lists_every_verdict_oldest_first(store):
+    clock = Clock()
+    s = service(store=store, clock=clock)
+    s.rebuild()
+    events = with_uuids(power_outage_on("T5"))
+    s.accept(events[:3])
+    clock.now = NOW + timedelta(minutes=2)
+    s.accept(events[3:])
+    found = store.history("inc-0001")
+    assert found["openedAt"] and found["closedAt"] is None
+    assert len(found["verdicts"]) >= 2
+    times = [v["at"] for v in found["verdicts"]]
+    assert times == sorted(times)
+    assert store.history("inc-9999") is None
 
 
 def test_an_aged_out_incident_is_closed_in_the_database(store):

@@ -85,7 +85,17 @@ def test_the_smoothed_probability_matches_the_formula_by_hand():
 
 def test_reasons_name_the_clues_that_decided_it():
     result = MODEL.score(TAMPER)
-    assert any(reason.startswith("location = moved") for reason in result.reasons)
+    assert any(reason.startswith("the SIM has moved") for reason in result.reasons)
+
+
+def test_reasons_are_plain_english():
+    # No model bucket names like "detached = none" on the operator's screen.
+    for example in (POWER, TAMPER):
+        for reason in MODEL.score(example).reasons:
+            assert "=" not in reason and "more likely with" in reason
+            ratio = float(reason.split(": ")[1].split("x")[0])
+            assert ratio >= 1.1  # clues that don't lean either way aren't listed
+            assert "_" not in reason.split(":")[0]  # no feature names like worst_transformer
 
 
 def test_dropping_a_feature_makes_the_model_blind_to_it():
@@ -139,3 +149,23 @@ def test_fit_temperature_picks_the_best_brier_score():
     examples = [(POWER, Cause.POWER), (POWER, Cause.POWER), (POWER, Cause.NETWORK)]
     fitted = MODEL.fit_temperature(examples, grid=[1.0, 2.0, 4.0])
     assert fitted.temperature > 1.0
+
+
+def test_a_clue_that_was_not_asked_is_not_evidence():
+    # POWER/NETWORK training examples never had Location Verification asked; METER/TAMPER always
+    # did. Scored as a value, "not checked" would scream "big cluster", like it did live (four
+    # random dropouts became a 100% network outage). Scored as missing, it moves nothing: same
+    # answer as a model that never had the location clue at all.
+    unasked = clues(**PARTS_OF_MANY, outage_share=0.0)  # location_mismatch_share is None
+    blind = NaiveBayes.fit(TRAINING, drop=["location"])
+    for cause, p in MODEL.probabilities(unasked).items():
+        assert p == pytest.approx(blind.probabilities(unasked)[cause])
+    assert not any("not checked" in r for r in MODEL.score(unasked).reasons)
+
+
+def test_an_asked_bucket_is_compared_only_among_runs_where_it_was_asked():
+    # 20 meter-fault examples, all asked, all "in place": P(in place | METER_FAULT, asked) is
+    # (20 + 1) / (20 + 1 * 2), the two asked buckets being "in place" and "moved".
+    assert MODEL._log_likelihood(Cause.METER_FAULT, "location", "in place") == pytest.approx(
+        math.log(21 / 22)
+    )

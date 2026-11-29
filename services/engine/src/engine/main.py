@@ -5,7 +5,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import httpx2
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 from . import db
@@ -82,7 +82,7 @@ def create_app(settings: Settings | None = None, sink: EventSink | None = None) 
                 "migrations applied" if applied else "schema up to date", extra={"applied": applied}
             )
             state["conn"] = db.connect(settings.database_url)
-            store = EngineStore(state["conn"])
+            store = EngineStore(state["conn"], reconnect=lambda: db.connect(settings.database_url))
         else:
             log.warning("DATABASE_URL is not set: running without a database")
 
@@ -144,6 +144,9 @@ def create_app(settings: Settings | None = None, sink: EventSink | None = None) 
                     **v.model_dump(mode="json"),
                     "openedAt": cluster.members[0].silent_at.isoformat(),
                     "firstVerdictAt": incident.opened_at.isoformat(),  # first assessed
+                    "firstActionAt": first.isoformat()
+                    if (first := incident.first_action_at)
+                    else None,
                     "closedAt": None,
                     "meterIds": sorted(incident.meter_ids),
                     "transformerIds": sorted(cluster.transformer_ids),
@@ -151,6 +154,14 @@ def create_app(settings: Settings | None = None, sink: EventSink | None = None) 
                 }
             )
         return {"incidents": items}
+
+    @app.get("/incidents/{incident_id}/history")
+    def incident_history(incident_id: str) -> dict:
+        """Every verdict one incident got, oldest first (needs the database)."""
+        found = app.state.store.history(incident_id) if app.state.store is not None else None
+        if found is None:
+            raise HTTPException(status_code=404, detail="no such incident")
+        return found
 
     # The receiver looks the sink up on every request, so the service built at startup is used.
     app.include_router(make_router(_SinkProxy(app)))

@@ -250,3 +250,7 @@ gha-creds-*.json
 !*.tfvars.example
 deployment-manifests/
 .tools/
+
+# Firebase CLI cache (task 9)
+.firebase/
+firebase-debug.log

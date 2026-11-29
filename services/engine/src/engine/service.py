@@ -21,7 +21,7 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
-from .clustering import cluster_silent_meters
+from .clustering import DEFAULT_WINDOW, cluster_silent_meters
 from .contracts import MeterSilentEvent
 from .decision import DEFAULT_COSTS, DEFAULT_HOLD_S, Costs
 from .gateway import Gateway
@@ -33,6 +33,9 @@ from .topology import Meter, Topology
 from .tracker import DEFAULT_LINGER, Incident, IncidentTracker
 
 log = logging.getLogger(__name__)
+
+# How finely a restart replays the last hour (see EngineService._catch_up).
+CATCH_UP_STEP = timedelta(seconds=30)
 
 TopologyLoader = Callable[[], list[Meter]]
 Clock = Callable[[], datetime]
@@ -159,6 +162,8 @@ class EngineService:
         highest = self._store.highest_incident_number()
         self._tracker._next_number = highest + 1
         open_before = self._store.open_incidents()
+        if open_before:
+            self._catch_up(now)
         self._step(adopt=open_before)
         # The replay numbered its incidents before they took their old ids back; carry on
         # from the highest number actually in use so no numbers are skipped.
@@ -168,6 +173,22 @@ class EngineService:
             "rebuilt from the database",
             extra={"events": len(self._events), "open": len(self.incidents)},
         )
+
+    def _catch_up(self, now: datetime) -> None:
+        """Run the tracker over the last hour of events, as if the engine had never stopped.
+
+        A running engine keeps an incident open for up to 45 minutes after its meters leave the
+        15-minute window, while they're still dark. A fresh tracker only sees the window, so
+        without this every incident older than 15 minutes was closed on restart. No Telstra
+        calls here: the real step that follows asks them for everything still open.
+        """
+        start = now - (DEFAULT_LINGER + DEFAULT_WINDOW)
+        events = sorted(self._events.values(), key=lambda e: e.eventTime)
+        t = start
+        while t < now:
+            seen = [e for e in events if e.eventTime <= t]
+            self._tracker.update(seen, t, Signals())
+            t += CATCH_UP_STEP
 
     # --- the work
 

@@ -45,4 +45,21 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX loc_events_time_idx ON ingest.loc_events (event_time);
     `,
   },
+  {
+    version: 2,
+    name: 'operator actions',
+    sql: `
+      -- What the operator did about an incident (dispatched a crew, undid it, closed it...), so
+      -- the decision history survives a refresh and can be shown to an auditor later.
+      CREATE TABLE ingest.actions (
+        id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        incident_id  text NOT NULL,
+        action       text NOT NULL,
+        actor        text NOT NULL DEFAULT 'operator',
+        note         text,
+        created_at   timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX actions_incident_idx ON ingest.actions (incident_id, id);
+    `,
+  },
 ];

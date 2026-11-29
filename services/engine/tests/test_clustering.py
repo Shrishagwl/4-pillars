@@ -78,9 +78,9 @@ def test_different_suburbs_never_join():
 
 
 def test_events_outside_the_window_are_ignored():
-    events = [silent("T1-M1", 16), silent("T1-M2", 15), silent("T1-M3", -1)]
+    events = [silent("T1-M1", 16), silent("T1-M2", 15), silent("T1-M3", -60)]
     [cluster] = cluster_silent_meters(events, TOPOLOGY, NOW)
-    assert ids(cluster) == ["T1-M2"]  # 16 min is too old, -1 min is in the future
+    assert ids(cluster) == ["T1-M2"]  # 16 min is too old, an hour ahead is bad data
 
 
 def test_repeat_events_for_one_meter_keep_the_earliest():
@@ -127,3 +127,19 @@ def test_a_network_outage_is_not_split():
 
     events = network_outage_in_carlton()  # timeouts only: no burst of last gasps
     assert len(cluster_silent_meters(events, TOPOLOGY, NOW, split_bursts=True)) == 1
+
+
+def test_an_event_a_few_minutes_in_the_future_counts_as_now():
+    # Telstra's clock 5 minutes ahead of ours: the meter must show up now, not 5 minutes late.
+    [cluster] = cluster_silent_meters([silent("T1-M1", -5)], TOPOLOGY, NOW)
+    assert ids(cluster) == ["T1-M1"]
+    assert cluster.members[0].silent_at == NOW
+    # Hours ahead is bad data, not skew: still ignored.
+    assert cluster_silent_meters([silent("T1-M1", -120)], TOPOLOGY, NOW) == []
+
+
+def test_a_power_cut_stamped_slightly_in_the_future_is_still_a_burst():
+    from engine.clustering import power_burst_transformers
+
+    cut = [silent(f"T1-M{n}", -3, code=0) for n in range(1, 5)]  # all detached, 3 min ahead
+    assert power_burst_transformers(cut, TOPOLOGY, NOW) == {"T1"}

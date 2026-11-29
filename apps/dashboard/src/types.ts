@@ -44,4 +44,4 @@ export interface ClosedIncident extends Incident {
 }
 
 /** The two screens. */
-export type View = 'overview' | 'incidents' | 'scenarios';
+export type View = 'overview' | 'incidents' | 'scenarios' | 'evaluation';

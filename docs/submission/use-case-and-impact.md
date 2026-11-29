@@ -40,14 +40,14 @@ building it, with 95% bootstrap ranges (`eval/results/holdout.md`):
 
 | | Send someone to every silent meter | Our first version (rules) | **4 Pillars (final)** |
 |---|---|---|---|
-| Right cause | 25% | 78-79% | **98-99%** |
-| Every fault type at least | - | 43% (tampers) | **96%** |
-| Avoidable cost per incident | $2,864-2,992 | $115-123 | **$56-72** |
+| Right cause | 25% | 78-79% | **97-99%** |
+| Every fault type at least | - | 43% (tampers) | **94% (network)** |
+| Avoidable cost per incident | $2,864-3,038 | $115-123 | **$63-75** |
 | Wasted visits per incident | about 3.6 | 0.0 (sent to manual review) | **0.1** |
 | Power cuts identified as power cuts | never (sends technicians after ~18 min) | 98% | **100%, median 30 s** |
 
-- **97% less avoidable cost** than sending someone to every silent meter, and about half our own
-  first version's cost while getting far more right.
+- **97% less avoidable cost** than sending someone to every silent meter, and about 40% less
+  than our own first version while getting far more right.
 - **Power cuts are called in a median of 30 seconds.** The 15-minute rule never recognises a
   power cut at all; it just starts sending technicians to individual meters after about 18
   minutes.
@@ -69,7 +69,7 @@ The per-incident numbers above are measured. The yearly figure below is an **ill
 an assumed volume**, not a forecast:
 
 - If one distributor's outage desk handled 100 silent-meter incidents a month, the gap between
-  "send someone every time" (~$2,900) and 4 Pillars (~$65) is about **$280,000 a month in avoided
+  "send someone every time" (~$2,950) and 4 Pillars (~$70) is about **$290,000 a month in avoided
   wasted visits and delay**, before counting faster restoration for customers.
 
 ## Limits we're upfront about
@@ -80,6 +80,8 @@ an assumed volume**, not a forecast:
   every setting and where it came from.
 - **The Telstra APIs we used are the hackathon sandbox**, which gives mocked answers. The gateway
   works against it on Cloud Run, but real accuracy needs a pilot on real meters.
+- The full list of what's missing or rough, with what each would take, is in
+  [roadmap.md](roadmap.md).
 
 ## Path to a pilot
 
