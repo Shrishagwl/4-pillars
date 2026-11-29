@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
-import { toDashboard } from '../src/routes/incidents.js';
+import { toClosed, toDashboard } from '../src/routes/incidents.js';
 
 const ENGINE_INCIDENT = {
   incidentId: 'inc-0001',
@@ -71,8 +71,25 @@ describe('dashboard incidents', () => {
       meterIds: ['M-1', 'M-2', 'M-3'],
       openedAt: ENGINE_INCIDENT.openedAt,
     });
-    // Closed incidents don't go to the dashboard.
+    // Closed incidents don't go in the open list.
     expect(toDashboard([{ ...ENGINE_INCIDENT, closedAt: 'x' } as never], meters)).toEqual([]);
+  });
+
+  it('closed incidents go in their own list with when and why they closed', () => {
+    const meters = [meter('M-1', 'Brunswick', '3056')];
+    const closed = {
+      ...ENGINE_INCIDENT,
+      closedAt: '2026-11-25T00:50:00+00:00',
+      closeReason: 'meters back online',
+    };
+    const [c] = toClosed([ENGINE_INCIDENT as never, closed as never], meters);
+    expect(c).toMatchObject({
+      incidentId: 'inc-0001',
+      suburb: 'Brunswick',
+      closedAt: '2026-11-25T00:50:00+00:00',
+      closeReason: 'meters back online',
+    });
+    expect(toClosed([ENGINE_INCIDENT as never], meters)).toEqual([]);
   });
 
   it('GET /incidents serves them to the browser, or 502 when the engine is down', async () => {
