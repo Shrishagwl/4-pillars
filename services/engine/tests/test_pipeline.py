@@ -57,7 +57,8 @@ def test_power_scenario_gives_power():
 
 def test_power_is_already_called_when_only_the_last_gasps_have_arrived():
     early = NOW - timedelta(seconds=380)  # 20 s into the outage
-    [assessment] = assess(power_outage_on("T5"), TOPOLOGY, early)
+    arrived = [e for e in power_outage_on("T5") if e.eventTime <= early]
+    [assessment] = assess(arrived, TOPOLOGY, early)
 
     assert assessment.cluster.size == 14
     assert assessment.result.cause is Cause.POWER
