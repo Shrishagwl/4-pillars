@@ -13,8 +13,11 @@ hidden: each item is something we hit while testing the prototype like an operat
   production latency, rate limits or error rates. Callbacks in Telstra's format have been
   posted manually to Cloud Run and followed through Cloud SQL, Pub/Sub and the engine to the
   live dashboard. That is a backend test, not a captured SIM disconnect. The Telstra sandbox
-  subscription has not been confirmed; the stored token currently returns 401 when listing
-  subscriptions. We have not observed an automatic sandbox callback. A real SIM event needs
+  subscription has not been confirmed. With a fresh portal token, a request for the supplied
+  SIM and our callback returned 201, but listing still returned only five example subscriptions.
+  Looking up the returned ID showed an example.com callback instead of ours, so that response
+  does not confirm the subscription was stored. We have not observed an automatic sandbox
+  callback. A real SIM event needs
   [closed-beta access](https://dev.telstra.com/apis/iot-loss-of-connectivity-api/Getting%20Started).
 - **No per-user login.** Writes need one shared admin key. A real control room needs named
   users, roles, and an audit trail tied to a person rather than to "operator".
