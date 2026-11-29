@@ -195,6 +195,38 @@ def test_a_restart_rebuilds_from_the_database_and_keeps_the_incident_id(store):
     assert second._tracker._next_number == 3
 
 
+def test_a_restart_before_ingest_is_up_keeps_open_incidents(store):
+    # The engine and ingest-api restart together; ingest isn't answering yet, so the meter list
+    # can't load. The open incident must stay open (not be closed as "aged out") and be picked
+    # back up, with its id, as soon as the meter list loads.
+    clock = Clock()
+    first = service(store=store, clock=clock)
+    first.rebuild()
+    first.accept(with_uuids(power_outage_on("T5")))
+    [before] = first.incidents
+
+    ingest_up = False
+
+    def load():
+        if not ingest_up:
+            raise ConnectionError("ingest-api not up yet")
+        return list(METERS)
+
+    clock.now = NOW + timedelta(minutes=1)
+    second = EngineService(load, store=store, clock=clock, topology_refresh=timedelta(0))
+    second.rebuild()
+    assert count(store, "SELECT count(*) FROM engine.incidents WHERE closed_at IS NULL") == 1
+
+    second.tick()  # still down: nothing changes
+    assert count(store, "SELECT count(*) FROM engine.incidents WHERE closed_at IS NULL") == 1
+
+    ingest_up = True
+    second.tick()  # meter list loads: rebuild happens now
+    [after] = second.incidents
+    assert after.incident_id == before.incident_id
+    assert after.assessment.result.cause is Cause.POWER
+
+
 def test_an_aged_out_incident_is_closed_in_the_database(store):
     clock = Clock()
     s = service(store=store, clock=clock)
