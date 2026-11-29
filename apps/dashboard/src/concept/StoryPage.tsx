@@ -9,7 +9,7 @@ import { CauseMark } from '../components/CauseMark.tsx';
 import { MeterMap } from '../components/MeterMap.tsx';
 import { fetchHistory, type History } from '../data/actions.ts';
 import { SOURCE } from '../data/source.ts';
-import type { Action, Cause, Incident, Meter } from '../types.ts';
+import type { Action, Cause, ClosedIncident, Incident, Meter } from '../types.ts';
 import { ACTION_TEXT, actionSentence, CAUSE_STYLE } from '../utils/causes.ts';
 import { savedDollars } from '../utils/costs.ts';
 import { clockTime, dollars, duration, splitEvidence } from '../utils/format.ts';
@@ -26,6 +26,8 @@ interface DropEvent {
 interface Props {
   meters: Meter[];
   incidents: Incident[];
+  /** Closed in the last hour, newest first: what to show when nothing is open. */
+  closed: ClosedIncident[];
   live: boolean;
   isDone: (id: string) => boolean;
   doneText: (incident: Incident) => string;
@@ -38,6 +40,21 @@ const VERDICT: Record<Cause, string> = {
   METER_FAULT: 'It looks like a faulty meter',
   TAMPER: 'Someone may have tampered with it',
 };
+
+const VERDICT_PAST: Record<Cause, string> = {
+  POWER: 'It was a power cut',
+  NETWORK: "It was Telstra's network, not the power",
+  METER_FAULT: 'It looked like a faulty meter',
+  TAMPER: 'Someone may have tampered with it',
+};
+
+/** Two incidents can share a suburb, so a lone meter is named by its meter, a group by its size. */
+function shortName(i: Incident): { place: string; detail: string } {
+  return {
+    place: i.suburb,
+    detail: i.meterCount === 1 ? (i.meterIds[0] ?? '1 meter') : `${i.meterCount} meters`,
+  };
+}
 
 const ACTION_SHORT: Record<Action, string> = {
   DISPATCH_POWER_CREW: 'Send a power crew',
@@ -61,8 +78,31 @@ export function StoryPage(props: Props) {
   const { incidents, meters, isDone } = props;
   const rank = (i: Incident) => (isDone(i.incidentId) ? 2 : WAITING.includes(i.action) ? 1 : 0);
   const ranked = [...incidents].sort((a, b) => rank(a) - rank(b) || b.meterCount - a.meterCount);
+  // When nothing is open, the most recent closed incidents are still real and worth showing.
+  const earlier = props.closed.slice(0, 4);
   const [picked, setPicked] = useState<string | undefined>();
-  const incident = ranked.find((i) => i.incidentId === picked) ?? ranked[0];
+  const incident =
+    [...ranked, ...earlier].find((i) => i.incidentId === picked) ?? ranked[0] ?? earlier[0];
+  const meterCount = meters.length.toLocaleString('en-AU');
+  // Everything else lives in the dashboard (this page is the front door to it).
+  const dashboardHref = window.location.pathname;
+
+  const pill = (i: Incident, closed: boolean) => {
+    const { place, detail } = shortName(i);
+    const on = i === incident;
+    return (
+      <button
+        key={i.incidentId}
+        type="button"
+        className={`${on ? 'is-on' : ''}${closed ? ' is-closed' : ''}`}
+        title={`${i.incidentId} · transformer ${i.transformerIds.join(', ')}`}
+        onClick={() => setPicked(i.incidentId)}
+      >
+        <CauseMark cause={i.cause} color={on ? '#fff' : '#131a35'} />
+        {place} <span>{detail}</span>
+      </button>
+    );
+  };
 
   return (
     <div className="st">
@@ -72,30 +112,36 @@ export function StoryPage(props: Props) {
           <span>4 Pillars</span>
         </div>
         <nav className="st-switch" aria-label="Incidents">
-          {ranked.slice(0, 6).map((i) => (
-            <button
-              key={i.incidentId}
-              type="button"
-              className={i === incident ? 'is-on' : undefined}
-              onClick={() => setPicked(i.incidentId)}
-            >
-              <CauseMark cause={i.cause} color={i === incident ? '#fff' : '#131a35'} />
-              {i.suburb} <span>{i.meterCount}</span>
-            </button>
-          ))}
+          {ranked.slice(0, 6).map((i) => pill(i, false))}
+          {ranked.length === 0 && earlier.length > 0 && (
+            <>
+              <span className="st-switch__label">Earlier</span>
+              {earlier.map((i) => pill(i, true))}
+            </>
+          )}
         </nav>
         <span className={`st-live${props.live ? '' : ' st-live--down'}`}>
           <i aria-hidden="true" />
           {props.live ? 'Live' : 'Not live'}
         </span>
+        <a className="st-door" href={dashboardHref}>
+          Open the dashboard
+        </a>
       </header>
+
+      {ranked.length === 0 && (
+        <p className="st-calm">
+          All {meterCount} meters are reporting right now.
+          {incident ? " Here's the last incident and how it was decided." : ''}
+        </p>
+      )}
 
       {incident ? (
         <Story key={incident.incidentId} {...props} incident={incident} meters={meters} />
       ) : (
         <section className="st-hero st-hero--calm">
           <div className="st-hero__text">
-            <p className="st-eyebrow">All {meters.length.toLocaleString('en-AU')} meters</p>
+            <p className="st-eyebrow">All {meterCount} meters</p>
             <h1>Every meter is reporting. Nothing needs a truck right now.</h1>
           </div>
         </section>
@@ -129,6 +175,7 @@ function Story(props: Props & { incident: Incident }) {
   const review = incident.confidence < 0.6;
   const pct = Math.round(incident.confidence * 100);
   const done = props.isDone(incident.incidentId);
+  const closed = 'closedAt' in incident ? (incident as ClosedIncident) : null;
   const n = incident.meterCount;
   const meterWord = n === 1 ? 'meter' : 'meters';
 
@@ -171,21 +218,35 @@ function Story(props: Props & { incident: Incident }) {
           </p>
           <h1>
             {n} {meterWord} in {incident.suburb} went silent.{' '}
-            <em>{review ? "The engine isn't sure yet" : VERDICT[incident.cause]}.</em>
+            <em>
+              {review
+                ? closed
+                  ? "The engine wasn't sure"
+                  : "The engine isn't sure yet"
+                : (closed ? VERDICT_PAST : VERDICT)[incident.cause]}
+              .
+            </em>
           </h1>
           <p className="st-sub">
+            {closed ? 'Recommended: ' : ''}
             {actionSentence(incident)} <span>· {pct}% sure</span>
           </p>
-          <div className="st-actions">
-            <button
-              type="button"
-              className="st-btn"
-              disabled={done}
-              onClick={() => props.onAct(incident.incidentId)}
-            >
-              {done ? props.doneText(incident) : ACTION_TEXT[incident.action].button}
-            </button>
-          </div>
+          {closed ? (
+            <p className="st-closed">
+              Closed {clockTime(closed.closedAt)}: {closed.closeReason ?? 'meters back online'}.
+            </p>
+          ) : (
+            <div className="st-actions">
+              <button
+                type="button"
+                className="st-btn"
+                disabled={done}
+                onClick={() => props.onAct(incident.incidentId)}
+              >
+                {done ? props.doneText(incident) : ACTION_TEXT[incident.action].button}
+              </button>
+            </div>
+          )}
         </div>
         <div className="st-hero__map">
           <MeterMap

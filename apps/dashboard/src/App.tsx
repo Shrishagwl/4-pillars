@@ -135,6 +135,7 @@ export default function App() {
         <StoryPage
           meters={data.meters}
           incidents={data.incidents}
+          closed={data.closed}
           live={data.ready && !data.error}
           isDone={isDone}
           doneText={doneText}
