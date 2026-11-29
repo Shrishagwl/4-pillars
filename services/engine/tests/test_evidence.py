@@ -33,8 +33,15 @@ def test_outage_line_has_three_states():
         "Outage API: no outage listed for these meters"
     )
     assert evidence_for(events, outage_suburbs={"Carlton"})[4] == (
-        "Outage API: outage listed, covering 100% of the cluster"
+        "Outage API: outage listed, covering 100% of these meters"
     )
+
+
+def test_a_lone_meter_says_when_location_verification_did_not_answer():
+    lines = evidence_for([silent("T1-M03", 100, 7)])
+    assert "Location Verification: not checked yet" in lines
+    # A big group never gets that check, so it isn't listed as missing.
+    assert not any(line.startswith("Location") for line in evidence_for(power_outage_on("T5")))
 
 
 def test_single_meter_is_named_without_and_more():

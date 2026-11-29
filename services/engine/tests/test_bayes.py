@@ -93,6 +93,8 @@ def test_reasons_are_plain_english():
     for example in (POWER, TAMPER):
         for reason in MODEL.score(example).reasons:
             assert "=" not in reason and "more likely with" in reason
+            ratio = float(reason.split(": ")[1].split("x")[0])
+            assert ratio >= 1.1  # clues that don't lean either way aren't listed
             assert "_" not in reason.split(":")[0]  # no feature names like worst_transformer
 
 
