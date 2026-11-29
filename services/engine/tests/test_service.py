@@ -6,7 +6,7 @@ import httpx2
 import psycopg
 import pytest
 from test_gateway import FakeGateway
-from test_pipeline import METERS, NOW, network_outage_in_carlton, power_outage_on
+from test_pipeline import METERS, NOW, network_outage_in_carlton, power_outage_on, silent
 
 from engine import db
 from engine.contracts import Cause
@@ -101,6 +101,32 @@ def test_gateway_signals_feed_the_verdict():
     s.accept(network_outage_in_carlton())
     assert s.incidents[0].assessment.result.cause is Cause.NETWORK
     assert any(r.url.path == "/v1/network-availability" for r in fake.requests)
+
+
+def test_an_incident_past_the_window_still_gets_telstra_answers():
+    # A lone meter times out; its SIM can't be located at first. 20 minutes later (outside the
+    # 15-minute clustering window, still inside the 45-minute linger) the SIM turns up somewhere
+    # else. The engine has to keep asking the gateway, or it never sees the move.
+    lone = Meter("T5-M01", "61450001", "T5", "Brunswick", "3056", "VIC", -37.77, 144.96)
+    meters = [lone, *(m for m in METERS if m.meter_id != "T5-M01")]
+    fake = FakeGateway(located={lone.msisdn: None})
+    gw = Gateway("http://gateway:8082", transport=httpx2.MockTransport(fake), auth=lambda _: {})
+    clock = Clock(NOW)
+    s = service(gateway=gw, clock=clock, meters=meters)
+    s.rebuild()
+    event = silent("T5-M01", 0, 7).model_copy(update={"msisdn": lone.msisdn})
+    s.accept([event])
+    [incident] = s.incidents
+    assert incident.assessment.result.cause is Cause.METER_FAULT
+
+    fake.located[lone.msisdn] = "FALSE"  # now seen somewhere else
+    clock.now = NOW + timedelta(minutes=20)
+    asked_before = len(fake.requests)
+    s.tick()
+    [incident] = s.incidents
+    assert len(fake.requests) > asked_before, "the gateway was not asked after the window"
+    assert incident.assessment.result.cause is Cause.TAMPER
+    assert incident.assessment.clues.outage_share is not None  # Network Availability was asked
 
 
 URL = os.environ.get("TEST_DATABASE_URL")

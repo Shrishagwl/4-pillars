@@ -157,9 +157,14 @@ class EngineService:
             clusters = cluster_silent_meters(
                 events, self._topology, now, split_bursts=self._split_bursts
             )
-            if clusters:
-                ids = self._incident_ids_for(clusters)
-                signals = self._gateway.signals(clusters, ids)
+            # Incidents stay open after their meters leave the 15-minute window (a lone meter's
+            # hold ends right then, and a tampered SIM can turn up elsewhere 5-30 minutes in).
+            # Keep asking the gateway about those too, or they get re-scored with no outage or
+            # location answers at all.
+            asked = clusters + self._clusters_outside_window(clusters)
+            if asked:
+                ids = self._incident_ids_for(asked)
+                signals = self._gateway.signals(asked, ids)
 
         open_before = {i.incident_id for i in self._tracker.open}
         self.incidents = self._tracker.update(events, now, signals)
@@ -182,6 +187,15 @@ class EngineService:
             adopted = {i.incident_id for i in self.incidents}
             for incident_id in adopt.keys() - adopted:
                 self._store.close_incident(incident_id, now)
+
+    def _clusters_outside_window(self, clusters) -> list:
+        """The clusters of open incidents whose meters are no longer in the window's clusters."""
+        current = {m.meter.meter_id for c in clusters for m in c.members}
+        return [
+            incident.assessment.cluster
+            for incident in self._tracker.open
+            if not (incident.meter_ids & current)
+        ]
 
     def _incident_ids_for(self, clusters) -> dict[str, str]:
         """Tag gateway calls with the incident a cluster belongs to, for the gateway's logs."""
