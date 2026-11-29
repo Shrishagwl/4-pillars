@@ -95,6 +95,50 @@ describe.skipIf(!url)('ingest-api with a database', () => {
     expect((await put([{ ...meter, msisdn: '0412' }])).statusCode).toBe(400);
   });
 
+  it("gives each meter's drop times and reason codes, for the drop-off pattern", async () => {
+    const meter = (n: number) => ({
+      meterId: `M-000${n}`,
+      msisdn: `6141200000${n}`,
+      transformerId: 'T-01',
+      suburb: 'Coburg',
+      postcode: '3058',
+    });
+    await app.inject({ method: 'PUT', url: '/meters', payload: { meters: [meter(1), meter(2)] } });
+    const now = Date.now();
+    const at = (s: number) => new Date(now - s * 1000).toISOString();
+    for (const [msisdn, code, s] of [
+      ['61412000001', 6, 30], // last gasp
+      ['61412000002', 7, 20], // detection timeout
+    ] as const) {
+      await app.inject({
+        method: 'POST',
+        url: LOC_CALLBACK_PATH,
+        payload: callback(msisdn, code, at(s)),
+      });
+    }
+    const get = (q: string) => app.inject({ method: 'GET', url: `/meters/events?${q}` });
+
+    const res = await get(`ids=M-0001,M-0002&since=${encodeURIComponent(at(60))}`);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['access-control-allow-origin']).toBe('*');
+    expect(
+      res
+        .json()
+        .events.map((e: { meterId: string; reasonGroup: string }) => [e.meterId, e.reasonGroup]),
+    ).toEqual([
+      ['M-0001', 'DETACHED'],
+      ['M-0002', 'DETECTION_TIMEOUT'],
+    ]);
+    // Only the meters asked for.
+    const one = (await get(`ids=M-0002&since=${encodeURIComponent(at(60))}`)).json();
+    expect(one.events.map((e: { meterId: string }) => e.meterId)).toEqual(['M-0002']);
+    // Bad input is refused, and so is a window longer than 6 hours.
+    expect((await get('ids=M-0001;DROP&since=2026-11-30T00:00:00Z')).statusCode).toBe(400);
+    expect((await get(`ids=M-0001&since=${encodeURIComponent(at(7 * 3600))}`)).statusCode).toBe(
+      400,
+    );
+  });
+
   it('asks for the API key on writes when one is configured', async () => {
     const locked = await buildApp(loadConfig({ ADMIN_API_KEY: 'k3y' }), {
       logger: false,
