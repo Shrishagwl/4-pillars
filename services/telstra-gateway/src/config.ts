@@ -2,7 +2,7 @@
  * All settings come from environment variables so the same image runs locally,
  * in Docker Compose and on Cloud Run (which sets PORT for us).
  */
-export type TelstraMode = 'fake' | 'real';
+export type TelstraMode = 'fake' | 'sandbox' | 'real';
 
 /** Telstra's real hosts, from the public docs (see docs/telstra-apis.md). */
 export const REAL_TELSTRA = {
@@ -10,8 +10,23 @@ export const REAL_TELSTRA = {
   location: 'https://prod.okapi.ogw.evolve.okapi.telstra.com/telstradev/v1/sandbox',
 };
 
+/**
+ * Telstra's sandbox (the one the hackathon uses): every API sits under this base and gives
+ * mocked answers for fixed example suburbs. Seen on the TDev Sandbox page, 29 Nov 2026.
+ */
+export const SANDBOX_TELSTRA = {
+  base: 'https://prod.okapi.ogw.evolve.okapi.telstra.com/telstradev/v1/sandbox',
+};
+
+/**
+ * Where the bearer token comes from. "oauth": client credentials against authUrl.
+ * "static": a token generated on the TDev Sandbox page and pasted into Secret Manager, used
+ * until the sandbox token URL is known.
+ */
+export type TokenSource = 'oauth' | 'static';
+
 export interface Config {
-  /** "fake" = telstra-fake (default), "real" = Telstra's sandbox with real credentials. */
+  /** "fake" = telstra-fake (default), "sandbox" = Telstra's sandbox, "real" = production. */
   mode: TelstraMode;
   serviceName: string;
   version: string;
@@ -27,6 +42,11 @@ export interface Config {
   authUrl: string;
   clientId: string;
   clientSecret: string;
+  tokenSource: TokenSource;
+  /** A pasted token (static source). */
+  staticToken: string;
+  /** A file holding the pasted token, re-read so a new token is picked up without a restart. */
+  staticTokenFile: string;
   scopes: string;
   /** "v0" in the OpenAPI file, "v1" on the Getting Started page. */
   locApiVersion: 'v0' | 'v1';
@@ -54,14 +74,37 @@ function int(value: string | undefined, fallback: number): number {
   return n;
 }
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const mode: TelstraMode = env.TELSTRA_MODE === 'real' ? 'real' : 'fake';
-  if (mode === 'real' && (!env.TELSTRA_CLIENT_ID || !env.TELSTRA_CLIENT_SECRET)) {
-    // Never print the values, only which ones are missing.
-    const missing = ['TELSTRA_CLIENT_ID', 'TELSTRA_CLIENT_SECRET'].filter((k) => !env[k]);
-    throw new Error(`TELSTRA_MODE=real needs ${missing.join(' and ')} (from Secret Manager)`);
+function modeOf(value: string | undefined): TelstraMode {
+  return value === 'real' || value === 'sandbox' ? value : 'fake';
+}
+
+/** Never print the values, only which ones are missing. */
+function needCredentials(mode: TelstraMode, env: NodeJS.ProcessEnv) {
+  const missing = ['TELSTRA_CLIENT_ID', 'TELSTRA_CLIENT_SECRET'].filter((k) => !env[k]);
+  if (missing.length) {
+    throw new Error(`TELSTRA_MODE=${mode} needs ${missing.join(' and ')} (from Secret Manager)`);
   }
-  const defaultBase = mode === 'real' ? REAL_TELSTRA.base : 'http://localhost:8083';
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const mode = modeOf(env.TELSTRA_MODE);
+  // The sandbox hands out tokens from a URL Telstra doesn't publish. Until we have it, a token
+  // pasted from the TDev Sandbox page is used instead.
+  const tokenSource: TokenSource = mode === 'sandbox' && !env.TELSTRA_AUTH_URL ? 'static' : 'oauth';
+  if (mode === 'real' || (mode === 'sandbox' && tokenSource === 'oauth')) {
+    needCredentials(mode, env);
+  }
+  if (tokenSource === 'static' && !env.TELSTRA_ACCESS_TOKEN && !env.TELSTRA_ACCESS_TOKEN_FILE) {
+    throw new Error(
+      'TELSTRA_MODE=sandbox needs TELSTRA_AUTH_URL with client credentials, or a pasted token in TELSTRA_ACCESS_TOKEN or TELSTRA_ACCESS_TOKEN_FILE',
+    );
+  }
+  const defaultBase =
+    mode === 'real'
+      ? REAL_TELSTRA.base
+      : mode === 'sandbox'
+        ? SANDBOX_TELSTRA.base
+        : 'http://localhost:8083';
   const telstraBaseUrl = (env.TELSTRA_BASE_URL || defaultBase).replace(/\/$/, '');
   const defaultLocation = mode === 'real' ? REAL_TELSTRA.location : telstraBaseUrl;
   return {
@@ -78,6 +121,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     // telstra-fake takes any id and secret; real ones come from Secret Manager (#36).
     clientId: env.TELSTRA_CLIENT_ID || 'local',
     clientSecret: env.TELSTRA_CLIENT_SECRET || 'local',
+    tokenSource,
+    staticToken: env.TELSTRA_ACCESS_TOKEN || '',
+    staticTokenFile: env.TELSTRA_ACCESS_TOKEN_FILE || '',
     scopes: env.TELSTRA_SCOPES || DEFAULT_SCOPES,
     locApiVersion: env.TELSTRA_LOC_VERSION === 'v1' ? 'v1' : 'v0',
     outageCacheMs: int(env.OUTAGE_CACHE_MS, 60_000),

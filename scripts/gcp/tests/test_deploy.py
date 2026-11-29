@@ -111,6 +111,46 @@ class DeploymentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Settings(project="demo-project", region="australia-southeast1", telstra_mode="prod")
 
+    def gateway(self, **kwargs):
+        settings = Settings(project="demo-project", region="australia-southeast1", **kwargs)
+        return render_service(settings, "telstra-gateway", self.images["telstra-gateway"],
+                              self.urls)["spec"]["template"]["spec"]
+
+    def test_sandbox_mode_mounts_the_pasted_token_as_a_latest_file(self):
+        pod = self.gateway(use_application_secrets=True, telstra_mode="sandbox",
+                           enabled_secrets=("telstra-access-token",))
+        container = pod["containers"][0]
+        env = {v["name"]: v for v in container["env"]}
+        self.assertEqual(env["TELSTRA_MODE"]["value"], "sandbox")
+        self.assertNotIn("TELSTRA_BASE_URL", env)
+        self.assertEqual(env["TELSTRA_ACCESS_TOKEN_FILE"]["value"],
+                         "/secrets/telstra-access-token/token")
+        self.assertEqual(pod["volumes"][0]["secret"]["secretName"],
+                         "four-pillars-telstra-access-token")
+        self.assertEqual(pod["volumes"][0]["secret"]["items"], [{"key": "latest", "path": "token"}])
+        self.assertTrue(container["volumeMounts"][0]["readOnly"])
+
+    def test_sandbox_with_token_url_uses_client_credentials_and_no_token_file(self):
+        url = "https://prod.okapi.ogw.evolve.okapi.telstra.com/telstradev/v1/oauth/token"
+        pod = self.gateway(use_application_secrets=True, telstra_mode="sandbox",
+                           telstra_auth_url=url,
+                           enabled_secrets=("telstra-client-id", "telstra-client-secret",
+                                            "telstra-access-token"))
+        env = {v["name"]: v for v in pod["containers"][0]["env"]}
+        self.assertEqual(env["TELSTRA_AUTH_URL"]["value"], url)
+        self.assertIn("valueFrom", env["TELSTRA_CLIENT_ID"])
+        self.assertNotIn("TELSTRA_ACCESS_TOKEN_FILE", env)
+        self.assertNotIn("volumes", pod)
+
+    def test_token_file_only_in_sandbox_and_auth_url_must_be_telstra(self):
+        for mode in ("fake", "real"):
+            pod = self.gateway(use_application_secrets=True, telstra_mode=mode)
+            self.assertNotIn("volumes", pod)
+        for bad in ("http://prod.okapi.telstra.com/token", "https://evil.example.com/token"):
+            with self.assertRaises(ValueError):
+                Settings(project="demo-project", region="australia-southeast1",
+                         telstra_mode="sandbox", telstra_auth_url=bad)
+
     def test_pubsub_topic_goes_to_ingest_only(self):
         settings = Settings(project="demo-project", region="australia-southeast1",
                             pubsub_topic="meter-silent")

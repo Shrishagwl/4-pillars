@@ -27,6 +27,13 @@ SECRETS = {
         "TELSTRA_CLIENT_SECRET": "telstra-client-secret",
     },
 }
+# Secrets mounted as a file of the *latest* version instead of a pinned env var. Only the
+# pasted sandbox token: it lasts an hour, and Cloud Run re-reads a latest-version file, so a
+# newly pasted token is used without a redeploy. Everything else stays pinned.
+FILE_SECRETS = {
+    "telstra-gateway": {"telstra-access-token": "/secrets/telstra-access-token"},
+}
+TELSTRA_MODES = {"fake", "sandbox", "real"}
 
 
 @dataclass(frozen=True)
@@ -42,8 +49,11 @@ class Settings:
     cloud_sql_instance: str = ""
     log_level: str = "info"
     use_application_secrets: bool = False
-    # "fake" points the gateway at telstra-fake; "real" at Telstra's sandbox (#36).
+    # "fake" points the gateway at telstra-fake, "sandbox" at Telstra's sandbox, "real" at
+    # production (#36).
     telstra_mode: str = "fake"
+    # The sandbox token URL, once Telstra gives it to us. Empty = use the pasted token.
+    telstra_auth_url: str = ""
     # Short topic name ingest-api publishes to; empty keeps the HTTP hand-off.
     pubsub_topic: str = ""
     # Which secrets have a version yet. Empty with use_application_secrets = all of them.
@@ -66,11 +76,16 @@ class Settings:
             raise ValueError("Cloud SQL instance must belong to the deployment project")
         if self.log_level not in {"debug", "info", "warn", "error"}:
             raise ValueError("Unsupported log level")
-        if self.telstra_mode not in {"fake", "real"}:
-            raise ValueError("GCP_TELSTRA_MODE must be fake or real")
+        if self.telstra_mode not in TELSTRA_MODES:
+            raise ValueError("GCP_TELSTRA_MODE must be fake, sandbox or real")
+        if self.telstra_auth_url and not re.fullmatch(
+            r"https://[a-z0-9.-]+\.telstra\.com/[A-Za-z0-9/._-]+", self.telstra_auth_url
+        ):
+            raise ValueError("GCP_TELSTRA_AUTH_URL must be an https URL on a telstra.com host")
         if self.pubsub_topic and not re.fullmatch(r"[a-z][a-z0-9-]*", self.pubsub_topic):
             raise ValueError("Pub/Sub topic must be a short lowercase name")
         known = {secret for names in SECRETS.values() for secret in names.values()}
+        known |= {secret for names in FILE_SECRETS.values() for secret in names}
         if set(self.enabled_secrets) - known:
             raise ValueError(f"Unknown secrets: {sorted(set(self.enabled_secrets) - known)}")
 
@@ -93,6 +108,7 @@ class Settings:
             use_application_secrets=secret_opt_in == "true",
             pubsub_topic=os.getenv("GCP_PUBSUB_TOPIC") or "",
             telstra_mode=os.getenv("GCP_TELSTRA_MODE") or "fake",
+            telstra_auth_url=os.getenv("GCP_TELSTRA_AUTH_URL") or "",
             enabled_secrets=tuple(
                 name.strip() for name in (os.getenv("GCP_ENABLED_SECRETS") or "").split(",")
                 if name.strip()
@@ -115,10 +131,13 @@ def validate_images(settings, images):
 def render_service(settings, service, image, urls):
     env = [{"name": "LOG_LEVEL", "value": settings.log_level}]
     dependencies = dict(DEPENDENCIES[service])
-    if service == "telstra-gateway" and settings.telstra_mode == "real":
+    volumes, mounts = [], []
+    if service == "telstra-gateway" and settings.telstra_mode != "fake":
         # Real Telstra: no fake URL, the gateway uses Telstra's hosts and the mounted secrets.
         dependencies.pop("TELSTRA_BASE_URL")
-        env.append({"name": "TELSTRA_MODE", "value": "real"})
+        env.append({"name": "TELSTRA_MODE", "value": settings.telstra_mode})
+        if settings.telstra_mode == "sandbox" and settings.telstra_auth_url:
+            env.append({"name": "TELSTRA_AUTH_URL", "value": settings.telstra_auth_url})
     for key, target in dependencies.items():
         url = urls[target]
         if not re.fullmatch(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)*\.run\.app", url):
@@ -136,6 +155,17 @@ def render_service(settings, service, image, urls):
         env.append({"name": key, "valueFrom": {"secretKeyRef": {
             "name": f"{settings.secret_prefix}-{secret}", "key": settings.secret_version,
         }}})
+    pasted_token = (service == "telstra-gateway" and settings.telstra_mode == "sandbox"
+                    and not settings.telstra_auth_url and settings.use_application_secrets)
+    for secret, directory in FILE_SECRETS.get(service, {}).items():
+        if not pasted_token or (settings.enabled_secrets and secret not in settings.enabled_secrets):
+            continue
+        volumes.append({"name": secret, "secret": {
+            "secretName": f"{settings.secret_prefix}-{secret}",
+            "items": [{"key": "latest", "path": "token"}],
+        }})
+        mounts.append({"name": secret, "mountPath": directory, "readOnly": True})
+        env.append({"name": "TELSTRA_ACCESS_TOKEN_FILE", "value": f"{directory}/token"})
     annotations = {
         "autoscaling.knative.dev/minScale": "0",
         "autoscaling.knative.dev/maxScale": str(settings.max_instances),
@@ -149,6 +179,29 @@ def render_service(settings, service, image, urls):
         annotations["run.googleapis.com/cpu-throttling"] = "false"
     if settings.cloud_sql_instance and service in {"ingest-api", "engine"}:
         annotations["run.googleapis.com/cloudsql-instances"] = settings.cloud_sql_instance
+    container = {
+        "image": image,
+        "ports": [{"containerPort": 8080}],
+        "env": env,
+        "resources": {"limits": {"cpu": "1", "memory": "512Mi"}},
+        "startupProbe": {
+            "httpGet": {"path": "/health", "port": 8080},
+            "periodSeconds": 5, "timeoutSeconds": 3, "failureThreshold": 24,
+        },
+        "livenessProbe": {
+            "httpGet": {"path": "/health", "port": 8080},
+            "periodSeconds": 30, "timeoutSeconds": 3, "failureThreshold": 3,
+        },
+    }
+    pod = {
+        "serviceAccountName": f"{settings.runtime_sa_prefix}-{service}@{settings.project}.iam.gserviceaccount.com",
+        "containerConcurrency": 20,
+        "timeoutSeconds": 60,
+        "containers": [container],
+    }
+    if mounts:
+        container["volumeMounts"] = mounts
+        pod["volumes"] = volumes
     return {
         "apiVersion": "serving.knative.dev/v1",
         "kind": "Service",
@@ -159,25 +212,7 @@ def render_service(settings, service, image, urls):
         "spec": {
             "template": {
                 "metadata": {"annotations": annotations},
-                "spec": {
-                    "serviceAccountName": f"{settings.runtime_sa_prefix}-{service}@{settings.project}.iam.gserviceaccount.com",
-                    "containerConcurrency": 20,
-                    "timeoutSeconds": 60,
-                    "containers": [{
-                        "image": image,
-                        "ports": [{"containerPort": 8080}],
-                        "env": env,
-                        "resources": {"limits": {"cpu": "1", "memory": "512Mi"}},
-                        "startupProbe": {
-                            "httpGet": {"path": "/health", "port": 8080},
-                            "periodSeconds": 5, "timeoutSeconds": 3, "failureThreshold": 24,
-                        },
-                        "livenessProbe": {
-                            "httpGet": {"path": "/health", "port": 8080},
-                            "periodSeconds": 30, "timeoutSeconds": 3, "failureThreshold": 3,
-                        },
-                    }],
-                },
+                "spec": pod,
             },
             "traffic": [{"latestRevision": True, "percent": 100}],
         },

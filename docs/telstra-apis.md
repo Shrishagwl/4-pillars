@@ -22,6 +22,26 @@ Headers on every call:
 | `Content-Type` | `application/json` |
 | `correlation-id` | a new UUIDv4 per request (log it, it's how Telstra traces a call) |
 
+## Sandbox (what the hackathon uses)
+
+The IoT Fest uses Telstra's sandbox, not production: mocked answers for fixed example suburbs
+(for example Footscray 3011, Bondi 2026). Production needs billing, a business profile and
+approval, and Location Verification / Loss of Connectivity are closed beta.
+
+- Every API sits under `https://prod.okapi.ogw.evolve.okapi.telstra.com/telstradev/v1/sandbox`,
+  e.g. `.../telstradev/v1/sandbox/network-availability/v1/status`.
+- The sandbox key only works there; the production token URL above answers 401 for it.
+- The TDev Sandbox page makes the token on the portal's server, so the sandbox token URL isn't
+  published. Until Telstra gives it to us, the gateway uses a token generated on that page.
+
+Gateway settings:
+
+| Setting | fake (default) | sandbox | real |
+|---|---|---|---|
+| `TELSTRA_MODE` | `fake` | `sandbox` | `real` |
+| APIs | telstra-fake | `/telstradev/v1/sandbox` | `/mobility/products-api` |
+| Token | any | `TELSTRA_AUTH_URL` + client id/secret, or a pasted token (`TELSTRA_ACCESS_TOKEN` / `TELSTRA_ACCESS_TOKEN_FILE`) | client id/secret |
+
 ## Loss of Connectivity (v0.1.0, closed beta)
 
 Tells us when a SIM drops off the network.
