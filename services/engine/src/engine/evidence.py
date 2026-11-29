@@ -73,11 +73,15 @@ def build_evidence(
             + ("SIM is at the meter's address" if moved == 0 else f"{moved:.0%} of SIMs have moved")
         )
 
-    lines.append(
-        f"Verdict: {result.cause} at {result.confidence:.0%} (rule '{result.rule}': "
-        + "; ".join(result.reasons)
-        + ")"
-    )
+    # The trained model's reasons are already plain English; its name ("naive-bayes") means
+    # nothing to an operator, so only the hand-written rules (v1) still name themselves.
+    why = "; ".join(result.reasons)
+    if result.rule == "naive-bayes":
+        lines.append(f"Verdict: {result.cause} at {result.confidence:.0%} ({why})")
+    else:
+        lines.append(
+            f"Verdict: {result.cause} at {result.confidence:.0%} (rule '{result.rule}': {why})"
+        )
     lines.append(f"Action: {decision.action} ({decision.reason})")
     return lines
 
