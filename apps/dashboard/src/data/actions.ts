@@ -42,7 +42,13 @@ export interface History {
   openedAt: string;
   closedAt: string | null;
   closeReason: string | null;
-  verdicts: { at: string; cause: string; confidence: number; action: string }[];
+  verdicts: {
+    at: string;
+    cause: string;
+    confidence: number;
+    action: string;
+    meterCount?: number;
+  }[];
   actions: { at: string; action: string; note: string | null; actor: string }[];
 }
 

@@ -1,0 +1,374 @@
+/*
+ * Story screen: editorial, like a telstra.com page brought to life with live data.
+ * White hero with the answer in big Telstra Display, a sand band for the four pillars, a Sky 60
+ * band for the comparison. Navy text, blue only for the action, Earth only in the signature.
+ */
+
+.st {
+  --ink: #131a35;
+  --ink-3: #4a4d55;
+  --blue: #0d54ff;
+  --sky-80: #1a2e61;
+  --sky-20: #d8f0fe;
+  --earth: #f44e1a;
+  --sand: #fbf8f3;
+  --line: rgb(19 26 53 / 0.1);
+  --text:
+    "Telstra Text Variable", "Telstra Text", "IBM Plex Sans Variable", "Helvetica Neue", Helvetica,
+    Arial, sans-serif;
+  --display:
+    "Telstra Display", "Telstra Text Variable", "IBM Plex Sans Variable", "Helvetica Neue",
+    Helvetica, Arial, sans-serif;
+
+  min-height: 100vh;
+  background: var(--sand);
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.st button {
+  font: inherit;
+}
+
+.st-mono {
+  font-family: var(--font-mono);
+}
+
+/* ---- bar ---- */
+.st-bar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 40px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+
+.st-lockup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.st-lockup img {
+  height: 28px;
+}
+
+.st-switch {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-left: 16px;
+  flex: 1;
+}
+
+.st-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: none;
+  border-radius: 999px;
+  background: #f2f2f7;
+  color: var(--ink);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.st-switch button span {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.st-switch button.is-on {
+  background: var(--ink);
+  color: #fff;
+}
+
+.st-switch button:focus-visible,
+.st-btn:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.st-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.st-live i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #008a00;
+}
+
+.st-live--down {
+  color: #c93a0e;
+}
+
+.st-live--down i {
+  background: var(--earth);
+}
+
+/* ---- hero: the answer first ---- */
+.st-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+  gap: 40px;
+  align-items: center;
+  padding: 36px 40px;
+  background: #fff;
+}
+
+.st-hero--calm {
+  grid-template-columns: 1fr;
+}
+
+.st-eyebrow {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--ink-3);
+}
+
+.st-hero h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 44px;
+  font-weight: 500;
+  line-height: 1.05;
+}
+
+.st-hero h1 em {
+  display: block;
+  font-style: normal;
+  color: var(--blue);
+}
+
+.st-sub {
+  margin: 16px 0 0;
+  font-size: 18px;
+}
+
+.st-sub span {
+  color: var(--ink-3);
+}
+
+.st-actions {
+  margin-top: 22px;
+}
+
+/* Telstra's primary button: blue pill, Telstra Text Medium. */
+.st-btn {
+  padding: 13px 30px;
+  border: none;
+  border-radius: 999px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.st-btn:hover {
+  background: #0040d6;
+}
+
+.st-btn:disabled {
+  background: var(--sky-20);
+  color: var(--sky-80);
+  cursor: default;
+}
+
+.st-hero__map {
+  position: relative;
+  height: 280px;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.st-hero__map .meter-map .leaflet-tile-pane {
+  filter: grayscale(1) contrast(0.8) brightness(1.05);
+  opacity: 0.6;
+}
+
+/* ---- the four pillars ---- */
+.st-pillars {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  padding: 28px 40px;
+}
+
+.st-pillar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 22px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow:
+    0 1px 2px rgb(19 26 53 / 0.05),
+    0 6px 18px rgb(19 26 53 / 0.05);
+}
+
+.st-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--blue);
+}
+
+.st-step b {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.st-source {
+  margin: 0;
+  font-size: 13px;
+  color: var(--sky-80);
+}
+
+.st-pillar h2 {
+  margin: 4px 0 0;
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.st-pillar p,
+.st-pillar li {
+  margin: 0;
+  color: var(--ink);
+}
+
+.st-pillar ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.st-pillar .st-reason {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+/* The outage signature: when each meter dropped. */
+.st-sig {
+  margin: 6px 0 0;
+}
+
+.st-sig svg {
+  display: block;
+  width: 100%;
+  height: 64px;
+}
+
+.st-sig__lane {
+  stroke: rgb(19 26 53 / 0.08);
+  stroke-width: 1;
+}
+
+.st-sig__gasp {
+  fill: var(--earth);
+}
+
+.st-sig__lost {
+  fill: none;
+  stroke: var(--sky-80);
+  stroke-width: 0.8;
+}
+
+.st-sig figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.st-sig__key {
+  display: inline-block;
+  width: 3px;
+  height: 10px;
+  margin: 0 3px 0 8px;
+  border: 1px solid var(--sky-80);
+  vertical-align: -1px;
+}
+
+.st-sig__key--gasp {
+  background: var(--earth);
+  border-color: var(--earth);
+}
+
+/* ---- today's rule against 4 Pillars: Telstra's blue band ---- */
+.st-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+  margin: 0 40px 36px;
+  padding: 26px 32px;
+  border-radius: 16px;
+  background: var(--blue);
+  color: #fff;
+}
+
+.st-compare h3 {
+  margin: 0 0 6px;
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.st-compare p {
+  margin: 0;
+  font-size: 16px;
+}
+
+.st-compare div:first-child {
+  opacity: 0.85;
+}
+
+@media (max-width: 1440px) {
+  .st-hero h1 {
+    font-size: 38px;
+  }
+
+  .st-pillar h2 {
+    font-size: 19px;
+  }
+
+  .st-hero,
+  .st-pillars {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+
+  .st-compare {
+    margin-left: 28px;
+    margin-right: 28px;
+  }
+}
