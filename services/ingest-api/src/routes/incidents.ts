@@ -134,12 +134,16 @@ export const incidentRoutes: FastifyPluginAsyncTypebox<IncidentOptions> = async 
   let timer: NodeJS.Timeout | null = null;
 
   // Two events: `incidents` (open, the same array as always) and `closed` (the last hour).
+  // A third, `engine-down`, says when the engine stopped answering: the list the dashboard has is
+  // frozen from that moment, and the operator needs to know it isn't live any more.
   let lastFrames = '';
+  let downFrame = '';
   async function poll() {
     try {
       const { incidents, closed } = await load();
       const open = JSON.stringify(incidents);
       const frames = `event: incidents\ndata: ${open}\n\nevent: closed\ndata: ${JSON.stringify(closed)}\n\n`;
+      downFrame = '';
       if (frames !== lastFrames) {
         lastFrames = frames;
         for (const c of clients) c.raw.write(frames);
@@ -148,6 +152,13 @@ export const incidentRoutes: FastifyPluginAsyncTypebox<IncidentOptions> = async 
       }
     } catch (err) {
       app.log.warn({ err: String(err) }, 'engine not reachable for the live stream');
+      if (!downFrame) {
+        downFrame = `event: engine-down\ndata: ${JSON.stringify({ since: new Date().toISOString() })}\n\n`;
+        lastFrames = ''; // so the full list goes out again as soon as the engine is back
+        for (const c of clients) c.raw.write(downFrame);
+      } else {
+        for (const c of clients) c.raw.write(': still here\n\n');
+      }
     }
   }
 
@@ -160,7 +171,8 @@ export const incidentRoutes: FastifyPluginAsyncTypebox<IncidentOptions> = async 
       'access-control-allow-origin': '*',
     });
     clients.add(reply);
-    if (lastFrames) reply.raw.write(lastFrames);
+    if (downFrame) reply.raw.write(downFrame);
+    else if (lastFrames) reply.raw.write(lastFrames);
     if (!timer) {
       await poll();
       timer = setInterval(poll, pollMs);
@@ -171,6 +183,7 @@ export const incidentRoutes: FastifyPluginAsyncTypebox<IncidentOptions> = async 
         clearInterval(timer);
         timer = null;
         lastFrames = '';
+        downFrame = '';
       }
     });
   });

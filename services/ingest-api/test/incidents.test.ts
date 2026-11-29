@@ -143,4 +143,39 @@ describe('dashboard incidents', () => {
     ]);
     controller.abort();
   }, 10_000);
+
+  it('the live stream says when the engine stops answering, and resends the list when it is back', async () => {
+    const engine = fakeEngine();
+    app = await buildApp(loadConfig({ ENGINE_URL: 'http://engine:8084' }), {
+      logger: false,
+      fetch: engine.fetchImpl,
+    });
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const { port } = app.server.address() as { port: number };
+
+    const controller = new AbortController();
+    const res = await fetch(`http://127.0.0.1:${port}/incidents/stream`, {
+      signal: controller.signal,
+    });
+    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+    const decoder = new TextDecoder();
+    let text = '';
+    const waitFor = async (name: string) => {
+      while (!text.includes(`event: ${name}`)) text += decoder.decode((await reader.read()).value);
+      const data = text.split(`event: ${name}\ndata: `)[1]?.split('\n')[0] as string;
+      text = '';
+      return JSON.parse(data);
+    };
+
+    await waitFor('incidents');
+    engine.state.up = false;
+    const down = await waitFor('engine-down');
+    expect(Number.isNaN(Date.parse(down.since))).toBe(false);
+    engine.state.up = true;
+    // Same list as before the outage, but it is sent again so the dashboard knows it's live.
+    expect((await waitFor('incidents')).map((i: { incidentId: string }) => i.incidentId)).toEqual([
+      'inc-0001',
+    ]);
+    controller.abort();
+  }, 10_000);
 });
