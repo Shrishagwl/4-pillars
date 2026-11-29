@@ -3,14 +3,16 @@ import { Icon } from '../components/Icon.tsx';
 import { KpiRow } from '../components/KpiRow.tsx';
 import { MeterMap } from '../components/MeterMap.tsx';
 import { OtherIncidents } from '../components/OtherIncidents.tsx';
+import { RecentlyClosed } from '../components/RecentlyClosed.tsx';
 import { VerdictCard } from '../components/VerdictCard.tsx';
-import type { Incident, Meter } from '../types.ts';
+import type { ClosedIncident, Incident, Meter } from '../types.ts';
 import { CAUSE_STYLE, CAUSES } from '../utils/causes.ts';
-import { clockWithZone, count } from '../utils/format.ts';
+import { areaName, clockWithZone, count } from '../utils/format.ts';
 
 interface Props {
   meters: Meter[];
   incidents: Incident[]; // everything, for the map and the numbers
+  closed: ClosedIncident[]; // closed in the last hour
   listed: Incident[]; // what matches the search box
   selected: Incident | undefined;
   now: number;
@@ -35,7 +37,7 @@ export function OverviewPage(props: Props) {
         <div>
           <h1>Grid &amp; network triage</h1>
           <p className="muted">
-            {count(meters.length)} smart meters across Coburg and Brunswick ·{' '}
+            {count(meters.length)} smart meters across {areaName(meters)} ·{' '}
             {lastUpdate
               ? `updated ${clockWithZone(lastUpdate)}`
               : `waiting for the first meter events (${clockWithZone(new Date(now))})`}
@@ -69,7 +71,8 @@ export function OverviewPage(props: Props) {
           />
           <div className="map-overlay map-overlay--top">
             <Icon name="map" />
-            Coburg &amp; Brunswick · {incidents.length} active incidents
+            {areaName(meters)} · {incidents.length} active{' '}
+            {incidents.length === 1 ? 'incident' : 'incidents'}
           </div>
           <ul className="map-overlay map-overlay--legend">
             {CAUSES.map((cause) => (
@@ -105,6 +108,7 @@ export function OverviewPage(props: Props) {
             onSelect={props.onSelect}
             onViewAll={props.onViewAll}
           />
+          <RecentlyClosed closed={props.closed} />
         </div>
       </div>
     </main>

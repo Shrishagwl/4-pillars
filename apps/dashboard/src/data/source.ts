@@ -9,7 +9,7 @@
  * The browser's EventSource reconnects by itself if the connection drops.
  */
 import { useEffect, useState } from 'react';
-import type { Incident, Meter } from '../types.ts';
+import type { ClosedIncident, Incident, Meter } from '../types.ts';
 import { createMockData, type DashboardData } from './mockData.ts';
 
 export type Source = 'mock' | 'api';
@@ -22,8 +22,10 @@ const mock = SOURCE === 'mock' ? createMockData() : null;
 export interface LiveData extends DashboardData {
   /** False until the first answer from the backend; always true for mock data. */
   ready: boolean;
-  /** Set when the backend can't be reached. */
+  /** Set when the list on screen may be out of date (backend or engine not answering). */
   error: string | null;
+  /** Incidents the engine closed in the last hour (empty for mock data). */
+  closed: ClosedIncident[];
 }
 
 export function useDashboardData(): LiveData {
@@ -31,6 +33,7 @@ export function useDashboardData(): LiveData {
   const [incidents, setIncidents] = useState<Incident[]>(mock?.incidents ?? []);
   const [ready, setReady] = useState(SOURCE === 'mock');
   const [error, setError] = useState<string | null>(null);
+  const [closed, setClosed] = useState<ClosedIncident[]>([]);
 
   useEffect(() => {
     if (SOURCE === 'mock') return;
@@ -47,7 +50,21 @@ export function useDashboardData(): LiveData {
       setReady(true);
       setError(null);
     });
-    stream.onerror = () => setError('Lost the connection to the backend, retrying...');
+    stream.addEventListener('closed', (event) => {
+      setClosed(JSON.parse((event as MessageEvent<string>).data));
+    });
+    // When the engine stops answering, ingest says so; the list on screen is then frozen at that
+    // moment, so the operator must be told it isn't live any more.
+    stream.addEventListener('engine-down', (event) => {
+      const { since } = JSON.parse((event as MessageEvent<string>).data) as { since: string };
+      setError(
+        `Not live: the engine stopped answering at ${clock(since)}. The incidents below are from before then.`,
+      );
+    });
+    stream.onerror = () =>
+      setError(
+        `Not live: lost the connection at ${clock(new Date().toISOString())}, retrying. The incidents below may be out of date.`,
+      );
 
     return () => {
       stopped = true;
@@ -55,5 +72,9 @@ export function useDashboardData(): LiveData {
     };
   }, []);
 
-  return { meters, incidents, ready, error };
+  return { meters, incidents, ready, error, closed };
+}
+
+function clock(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' });
 }

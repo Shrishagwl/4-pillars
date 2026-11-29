@@ -27,7 +27,7 @@ export function VerdictCard({ incident, now, done, onAct, onDetails }: Props) {
       <header className="verdict-card__head">
         <div>
           <span className="eyebrow">
-            {incident.incidentId} · {timeAgo(incident.openedAt, now)}
+            <span className="mono">{incident.incidentId}</span> · {timeAgo(incident.openedAt, now)}
           </span>
           <h2 className="verdict-card__title">{incident.suburb}</h2>
         </div>

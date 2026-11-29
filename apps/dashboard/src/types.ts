@@ -33,6 +33,14 @@ export interface Incident extends Verdict {
   meterIds: string[];
   /** When the first meter in the cluster went silent (UTC, ISO 8601). */
   openedAt: string;
+  /** When the engine gave its first verdict. Older backends don't send it. */
+  firstVerdictAt?: string;
+}
+
+/** An incident the engine closed recently: its last verdict, plus when and why. */
+export interface ClosedIncident extends Incident {
+  closedAt: string;
+  closeReason: string | null;
 }
 
 /** The two screens. */

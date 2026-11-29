@@ -6,12 +6,14 @@
  *   - which incidents the operator has already acted on
  * and passes it down to the screens as props.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Toaster, toast } from 'sonner';
 import { TopNav } from './components/TopNav.tsx';
 import { useDashboardData } from './data/source.ts';
 import { IncidentPage } from './pages/IncidentPage.tsx';
 import { OverviewPage } from './pages/OverviewPage.tsx';
 import type { Incident, View } from './types.ts';
+import { ACTION_TEXT } from './utils/causes.ts';
 
 export default function App() {
   // Mock data by default; the live backend when built with VITE_DATA_SOURCE=api.
@@ -24,6 +26,23 @@ export default function App() {
   const [doneIds, setDoneIds] = useState<string[]>([]);
   const now = useClock(30_000);
 
+  // A toast when an incident closes, so it doesn't just disappear from the map. The first list
+  // we get is history, not news, so it only primes the set.
+  const seenClosed = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const ids = new Set(data.closed.map((c) => c.incidentId));
+    if (seenClosed.current) {
+      for (const c of data.closed) {
+        if (!seenClosed.current.has(c.incidentId)) {
+          toast(`${c.incidentId} closed · ${c.suburb}`, {
+            description: c.closeReason ?? undefined,
+          });
+        }
+      }
+    }
+    if (data.ready) seenClosed.current = ids;
+  }, [data.closed, data.ready]);
+
   const listed = useMemo(
     () => data.incidents.filter((incident) => matchesSearch(incident, search)),
     [data.incidents, search],
@@ -31,7 +50,18 @@ export default function App() {
   const selected = data.incidents.find((i) => i.incidentId === selectedId);
 
   const isDone = (id: string) => doneIds.includes(id);
-  const act = (id: string) => setDoneIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
+  const undo = (id: string) => setDoneIds((ids) => ids.filter((x) => x !== id));
+  const act = (id: string) => {
+    setDoneIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
+    // Sonner handles stacking, hover-to-expand and timing, which hand-built toasts get wrong.
+    const incident = data.incidents.find((i) => i.incidentId === id);
+    if (incident) {
+      toast(ACTION_TEXT[incident.action].done, {
+        description: `${incident.incidentId} · ${incident.suburb}`,
+        action: { label: 'Undo', onClick: () => undo(id) },
+      });
+    }
+  };
   const goTo = (nextView: View, id?: string) => {
     if (id) setSelectedId(id);
     setView(nextView);
@@ -48,11 +78,17 @@ export default function App() {
           if (text && view === 'overview') setView('incidents'); // show results in the queue
         }}
       />
-      {data.error && <p className="muted small live-error">{data.error}</p>}
+      {data.error && (
+        <p className="live-error" role="alert">
+          {data.error}
+        </p>
+      )}
+      <Toaster position="bottom-right" toastOptions={{ className: 'toast' }} />
       {view === 'overview' ? (
         <OverviewPage
           meters={data.meters}
           incidents={data.incidents}
+          closed={data.closed}
           listed={listed}
           selected={selected}
           now={now}
@@ -66,6 +102,7 @@ export default function App() {
         <IncidentPage
           meters={data.meters}
           incidents={listed}
+          closed={data.closed}
           selected={selected}
           now={now}
           isDone={isDone}

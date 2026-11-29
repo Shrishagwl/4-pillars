@@ -4,8 +4,27 @@
  * Change a value here and it changes everywhere.
  */
 
-/* Telstra Display is Telstra's licensed brand font, so we use Inter (open source, SIL OFL),
- * bundled by @fontsource-variable/inter in main.tsx: no font files fetched from the web. */
+/* Telstra Display is Telstra's licensed brand font. Its files are NOT in the repo: drop them in
+ * public/fonts/ (git-ignored) to use it locally. Without them the dashboard falls back to IBM
+ * Plex Sans, bundled in main.tsx. IDs always use IBM Plex Mono. */
+@font-face {
+  font-family: "Telstra Display";
+  src: url("/fonts/TelstraDisplay-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Telstra Display";
+  src: url("/fonts/TelstraDisplay-Medium.woff2") format("woff2");
+  font-weight: 500 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Telstra Display";
+  src: url("/fonts/TelstraDisplay-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
 
 :root {
   /* Telstra palette */
@@ -36,11 +55,15 @@
   --line: var(--grey-20);
   --primary: var(--sky-60);
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 20px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
 
-  font-family: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  font-family:
+    "Telstra Display", "IBM Plex Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
   line-height: 1.4;
   color: var(--text);
   background: var(--bg);

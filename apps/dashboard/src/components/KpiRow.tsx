@@ -15,8 +15,10 @@ interface Props {
 export function KpiRow({ meters, incidents, now }: Props) {
   const lastHour = incidents.filter((i) => now - new Date(i.openedAt).getTime() < 3_600_000);
   const silent = incidents.reduce((sum, i) => sum + i.meterCount, 0);
+  // First meter quiet -> first verdict. Not the latest update: a held meter's action changes
+  // 15 minutes in on purpose, and that isn't the engine being slow to decide.
   const verdictTimes = incidents.map(
-    (i) => new Date(i.updatedAt).getTime() - new Date(i.openedAt).getTime(),
+    (i) => new Date(i.firstVerdictAt ?? i.updatedAt).getTime() - new Date(i.openedAt).getTime(),
   );
   const avgVerdict = verdictTimes.reduce((a, b) => a + b, 0) / Math.max(verdictTimes.length, 1);
   const saved = incidents.reduce((sum, i) => sum + savedDollars(i), 0);
@@ -35,9 +37,9 @@ export function KpiRow({ meters, incidents, now }: Props) {
         note={`${percent(silent / Math.max(meters.length, 1))} of ${count(meters.length)}`}
       />
       <Kpi
-        label="Time to verdict"
+        label="First verdict after the first meter went quiet"
         value={none ? '–' : duration(avgVerdict)}
-        note={none ? undefined : 'target under 5 min'}
+        note={none ? undefined : 'average · target under 5 min'}
         tone={!none && avgVerdict >= 300_000 ? 'warn' : undefined}
       />
       <Kpi

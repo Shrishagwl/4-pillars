@@ -47,10 +47,9 @@
 
 .eyebrow--caps {
   display: block;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .dot {
@@ -68,9 +67,9 @@
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 10px 3px 8px;
-  border-radius: 999px;
+  gap: 8px;
+  padding: 4px 8px 4px 8px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 500;
   color: var(--text);
@@ -86,7 +85,7 @@
 .badge {
   display: inline-block;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--sky-20);
   color: var(--sky-80);
   font-size: 12px;
@@ -101,7 +100,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 10px 18px;
+  padding: 8px 16px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   font-size: 15px;
@@ -143,7 +142,7 @@
 
 .button-row {
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }
 
 .button-row .button--primary {
@@ -162,7 +161,7 @@
 .icon-button {
   border: none;
   background: none;
-  padding: 6px;
+  padding: 8px;
   color: var(--muted);
   display: grid;
   place-items: center;
@@ -186,7 +185,7 @@
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .brand__mark {
@@ -231,7 +230,7 @@
 .tab {
   border: none;
   background: none;
-  padding: 8px 14px;
+  padding: 8px 16px;
   border-radius: var(--radius-sm);
   font-size: 15px;
   color: var(--muted);
@@ -330,7 +329,7 @@
 .segmented__item {
   border: none;
   background: none;
-  padding: 7px 14px;
+  padding: 8px 16px;
   border-radius: var(--radius-sm);
   font-size: 14px;
   color: var(--muted);
@@ -448,7 +447,7 @@
 
 .map-overlay--button {
   font-size: 13px;
-  padding: 6px 10px;
+  padding: 8px 8px;
   top: 12px;
   left: 12px;
 }
@@ -458,7 +457,7 @@
   bottom: 16px;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   list-style: none;
   font-size: 12px;
@@ -487,9 +486,9 @@
   transform: translate(-50%, calc(-100% - 6px));
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 999px;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
   background: var(--white);
   box-shadow: 0 2px 8px rgb(19 26 53 / 0.16);
   font-family: inherit;
@@ -509,7 +508,7 @@
 .verdict-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .verdict-card__head {
@@ -540,13 +539,13 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-radius: var(--radius-sm);
   background: var(--bg);
 }
 
 .verdict-card__notice {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .donut {
@@ -569,7 +568,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
 .prob-bars__row {
@@ -627,7 +626,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 7px 8px;
+  padding: 8px 8px;
   margin: 0 -8px;
   border: none;
   background: none;
@@ -653,7 +652,7 @@
 .empty-card {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 /* ---------- Incidents page ---------- */
@@ -679,7 +678,7 @@
   padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .queue__title {
@@ -687,7 +686,7 @@
   font-weight: 700;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .queue__empty {
@@ -696,14 +695,17 @@
 
 .chips {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   border: none;
-  padding: 6px 12px;
-  border-radius: 999px;
+  padding: 8px 8px;
+  border-radius: var(--radius-sm);
   background: var(--grey-10);
   color: var(--muted);
   font-size: 13px;
@@ -715,11 +717,17 @@
   color: var(--white);
 }
 
+.chip__count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
 .queue-row {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   padding: 16px 20px;
   border: none;
   border-bottom: 1px solid var(--line);
@@ -733,13 +741,12 @@
 
 .queue-row--active,
 .queue-row--active:hover {
-  background: #eef7fe;
+  background: var(--sky-20);
 }
 
-.queue-row__bar {
-  width: 4px;
-  align-self: stretch;
-  border-radius: 2px;
+.queue-row:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
 .queue-row__text {
@@ -814,7 +821,7 @@
 .likely-cause__big {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
 }
 
 .likely-cause__percent {
@@ -828,7 +835,7 @@
   font-weight: 700;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 4px;
 }
 
@@ -846,7 +853,7 @@
 .action-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   padding: 24px;
   border-radius: var(--radius-lg);
   background: var(--sky-100);
@@ -882,8 +889,8 @@
 .action-card__note {
   font-size: 12px;
   color: rgb(255 255 255 / 0.65);
-  margin-top: -6px;
-  margin-bottom: 6px;
+  margin-top: -8px;
+  margin-bottom: 8px;
 }
 
 .evidence {
@@ -902,20 +909,29 @@
 .evidence__item {
   display: grid;
   grid-template-columns: 150px 10px minmax(0, 1fr);
-  gap: 14px;
+  gap: 16px;
   align-items: start;
   font-size: 14px;
 }
 
 .evidence__label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   font-weight: 700;
+}
+
+.evidence__api {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--primary);
 }
 
 .evidence__dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  margin-top: 5px;
+  margin-top: 4px;
 }
 
 .evidence__detail {
@@ -974,8 +990,12 @@ fieldset.chips {
 
 /* Shown only when the live backend can't be reached (VITE_DATA_SOURCE=api). */
 .live-error {
-  padding: 6px 24px;
-  background: var(--sand-40);
+  margin: 0;
+  padding: 10px 24px;
+  background: var(--earth-20);
+  color: var(--pinot-60);
+  border-bottom: 1px solid var(--earth-80);
+  font-weight: 600;
 }
 
 /* ---------- Cause shapes, hold status, Telstra signals ---------- */
@@ -998,7 +1018,7 @@ fieldset.chips {
   align-items: flex-start;
   gap: 8px;
   margin: 0;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-radius: var(--radius-sm);
   background: var(--grey-10);
   font-size: 13px;
@@ -1009,24 +1029,24 @@ fieldset.chips {
   flex: none;
   width: 8px;
   height: 8px;
-  margin-top: 5px;
+  margin-top: 4px;
   border-radius: 50%;
   border: 2px solid var(--grey-60);
 }
 
 .signals ul {
   list-style: none;
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .signals__item {
   display: grid;
   grid-template-columns: 148px 1fr;
-  gap: 10px;
+  gap: 8px;
   font-size: 13px;
   line-height: 1.35;
 }
@@ -1038,4 +1058,52 @@ fieldset.chips {
 
 .signals__detail {
   color: var(--text);
+}
+
+/* Sonner toasts: the app's font and colours instead of the library defaults. */
+.toast {
+  font-family: inherit;
+  border-radius: var(--radius-md);
+}
+
+/* IDs (incidents, meters, transformers) in Plex Mono so they scan as identifiers. */
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  letter-spacing: -0.01em;
+}
+
+/* Closed in the last hour: quiet, below the live work. */
+.closed-list {
+  padding: 16px 4px 0;
+}
+
+.closed-list ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.closed-list__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  opacity: 0.85;
+}
+
+.closed-list__row .cause-mark {
+  margin-top: 4px;
+}
+
+.closed-list__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.queue__closed {
+  padding: 4px 20px 20px;
 }
