@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:firebase": "tsc -b && vite build --mode firebase",
     "typecheck": "tsc -b",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "export-charts": "node scripts/export-charts.mjs"
   },
   "dependencies": {
     "@4p/contracts": "^0.1.0",

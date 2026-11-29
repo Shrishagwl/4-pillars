@@ -1,6 +1,6 @@
 /**
  * The top of the app. It holds the state every screen shares:
- *   - which screen is showing (Overview, Incidents or Scenarios)
+ *   - which screen is showing (Overview, Incidents, Scenarios or Evaluation)
  *   - which incident is selected
  *   - what is typed in the search box
  *   - which incidents the operator has already acted on
@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { TopNav } from './components/TopNav.tsx';
 import { useDashboardData } from './data/source.ts';
+import { EvaluationPage } from './pages/EvaluationPage.tsx';
 import { IncidentPage } from './pages/IncidentPage.tsx';
 import { OverviewPage } from './pages/OverviewPage.tsx';
 import { ScenariosPage } from './pages/ScenariosPage.tsx';
@@ -50,7 +51,9 @@ export default function App() {
         }}
       />
       {data.error && <p className="muted small live-error">{data.error}</p>}
-      {view === 'scenarios' ? (
+      {view === 'evaluation' ? (
+        <EvaluationPage />
+      ) : view === 'scenarios' ? (
         <ScenariosPage incidents={data.incidents} onOpenIncident={(id) => goTo('incidents', id)} />
       ) : view === 'overview' ? (
         <OverviewPage

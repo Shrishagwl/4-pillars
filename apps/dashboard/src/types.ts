@@ -36,4 +36,4 @@ export interface Incident extends Verdict {
 }
 
 /** The two screens. */
-export type View = 'overview' | 'incidents' | 'scenarios';
+export type View = 'overview' | 'incidents' | 'scenarios' | 'evaluation';
