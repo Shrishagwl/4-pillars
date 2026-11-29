@@ -215,7 +215,9 @@ function IncidentDetail(props: Props & { incident: Incident }) {
           </p>
           <div className="action-card__spacer" />
           <span className="action-card__saved">{dollars(savedDollars(incident))} saved</span>
-          <span className="action-card__note">vs. sending a technician to every silent meter</span>
+          <span className="action-card__note">
+            vs. a technician per silent transformer (expected, same cost model)
+          </span>
           <button
             type="button"
             className="button button--light"
