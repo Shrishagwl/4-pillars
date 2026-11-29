@@ -25,6 +25,10 @@ from .topology import Meter, Topology
 log = logging.getLogger(__name__)
 
 DEFAULT_WINDOW = timedelta(minutes=15)
+# Telstra stamps events with its own clock. If that clock is a little ahead of ours, an event can
+# look like it's from the future; without this it was ignored until our clock caught up, so the
+# meter showed up late. Up to this much ahead counts as "now"; further ahead is treated as bad data.
+MAX_CLOCK_SKEW = timedelta(minutes=10)
 DEFAULT_SUBURB_LINK_GAP = timedelta(minutes=2)
 
 
@@ -100,9 +104,14 @@ def silent_meters_in_window(
     unless we are testing the "restore event" API proposal.
     """
     earliest: dict[str, SilentMeter] = {}
-    unknown = 0
+    unknown = skewed = 0
     for event in events:
-        if not (now - window <= event.eventTime <= now):
+        when = event.eventTime
+        if when > now:
+            if when - now > MAX_CLOCK_SKEW:
+                continue
+            when, skewed = now, skewed + 1
+        if when < now - window:
             continue
         meter = topology.get(event.msisdn)
         if meter is None:
@@ -110,13 +119,17 @@ def silent_meters_in_window(
             continue
         if restored is not None:
             back_at = restored.get(event.msisdn)
-            if back_at is not None and event.eventTime <= back_at <= now:
+            if back_at is not None and when <= back_at <= now:
                 continue
         seen = earliest.get(meter.meter_id)
-        if seen is None or event.eventTime < seen.silent_at:
-            earliest[meter.meter_id] = SilentMeter(meter, event.reasonCode, event.eventTime)
+        if seen is None or when < seen.silent_at:
+            earliest[meter.meter_id] = SilentMeter(meter, event.reasonCode, when)
     if unknown:
         log.warning("skipped events for unknown msisdns", extra={"count": unknown})
+    if skewed:
+        log.warning(
+            "events timed in the future, counted as now (clock skew)", extra={"count": skewed}
+        )
     return sorted(earliest.values(), key=_sort_key)
 
 
@@ -195,7 +208,8 @@ def power_burst_transformers(
     """Transformers whose meters said "detached" together in the last hour (a power cut)."""
     first_seen: dict[str, tuple[datetime, int, str]] = {}
     for event in events:
-        if not (now - BURST_LOOKBACK <= event.eventTime <= now):
+        # Only the gaps between drops matter here, so a small skew is kept as it is.
+        if not (now - BURST_LOOKBACK <= event.eventTime <= now + MAX_CLOCK_SKEW):
             continue
         meter = topology.get(event.msisdn)
         if meter is None:
