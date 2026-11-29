@@ -37,7 +37,12 @@ export async function buildApp(config: Config, opts: BuildOptions = {}) {
   await app.register(locCallbackRoutes, { store, publisher });
   if (store) await app.register(meterRoutes, { store, apiKey: config.adminApiKey });
   if (config.engineUrl) {
-    await app.register(incidentRoutes, { engineUrl: config.engineUrl, store, fetch: opts.fetch });
+    await app.register(incidentRoutes, {
+      engineUrl: config.engineUrl,
+      store,
+      fetch: opts.fetch,
+      apiKey: config.adminApiKey,
+    });
   }
   if (config.twinUrl) {
     await app.register(twinRoutes, {

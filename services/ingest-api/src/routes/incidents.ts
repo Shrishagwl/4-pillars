@@ -1,8 +1,10 @@
 import type { Verdict } from '@4p/contracts';
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import type { FastifyReply } from 'fastify';
+import { Type } from 'typebox';
 import type { IngestStore, MeterRow } from '../db/store.js';
 import { idToken } from '../publisher.js';
+import { hasApiKey } from './meters.js';
 
 /** The dashboard's Incident (apps/dashboard/src/types.ts): a Verdict plus where it is. */
 export interface DashboardIncident extends Verdict {
@@ -40,7 +42,17 @@ export interface IncidentOptions {
   fetch?: Fetch;
   /** How often the live stream asks the engine for changes. */
   pollMs?: number;
+  /** Required in x-api-key to record an operator action, when set (ADMIN_API_KEY). */
+  apiKey?: string;
 }
+
+const IdParams = Type.Object({ id: Type.String({ pattern: '^[A-Za-z0-9-]{1,40}$' }) });
+
+const ActionBody = Type.Object({
+  action: Type.String({ minLength: 1, maxLength: 60 }),
+  actor: Type.Optional(Type.String({ minLength: 1, maxLength: 60 })),
+  note: Type.Optional(Type.String({ maxLength: 500 })),
+});
 
 function mostCommon(values: string[]): string | undefined {
   const counts = new Map<string, number>();
@@ -119,7 +131,6 @@ export const incidentRoutes: FastifyPluginAsyncTypebox<IncidentOptions> = async 
   // Server-sent events: the dashboard opens one connection and gets the full list again
   // whenever anything changes. One poll of the engine is shared by every open connection.
   const clients = new Set<FastifyReply>();
-  let last = '';
   let timer: NodeJS.Timeout | null = null;
 
   // Two events: `incidents` (open, the same array as always) and `closed` (the last hour).
@@ -130,7 +141,6 @@ export const incidentRoutes: FastifyPluginAsyncTypebox<IncidentOptions> = async 
       const open = JSON.stringify(incidents);
       const frames = `event: incidents\ndata: ${open}\n\nevent: closed\ndata: ${JSON.stringify(closed)}\n\n`;
       if (frames !== lastFrames) {
-        last = open;
         lastFrames = frames;
         for (const c of clients) c.raw.write(frames);
       } else {
@@ -160,10 +170,53 @@ export const incidentRoutes: FastifyPluginAsyncTypebox<IncidentOptions> = async 
       if (clients.size === 0 && timer) {
         clearInterval(timer);
         timer = null;
-        last = '';
         lastFrames = '';
       }
     });
+  });
+
+  // ---- the decision trail: what the engine said and what operators did, per incident ----
+
+  app.options('/incidents/:id/actions', async (_req, reply) => {
+    allowBrowsers(reply);
+    reply.header('access-control-allow-methods', 'POST');
+    reply.header('access-control-allow-headers', 'content-type, x-api-key');
+    reply.header('access-control-max-age', '600');
+    return reply.code(204).send();
+  });
+
+  app.post(
+    '/incidents/:id/actions',
+    { schema: { params: IdParams, body: ActionBody } },
+    async (req, reply) => {
+      allowBrowsers(reply);
+      if (!opts.store) return reply.code(503).send({ error: 'No database configured' });
+      if (!hasApiKey(req.headers['x-api-key'] as string | undefined, opts.apiKey ?? '')) {
+        return reply.code(401).send({ error: 'Demo key missing or wrong' });
+      }
+      const row = await opts.store.addAction({ incidentId: req.params.id, ...req.body });
+      return reply.code(201).send(row);
+    },
+  );
+
+  app.get('/incidents/:id/history', { schema: { params: IdParams } }, async (req, reply) => {
+    allowBrowsers(reply);
+    const url = `${opts.engineUrl.replace(/\/$/, '')}/incidents/${encodeURIComponent(req.params.id)}/history`;
+    let engine: { verdicts?: unknown[] } & Record<string, unknown> = { verdicts: [] };
+    try {
+      const res = await fetchImpl(url, {
+        headers: await idToken(url, fetchImpl),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (res.status === 404) return reply.code(404).send({ error: 'No such incident' });
+      if (!res.ok) throw new Error(`engine answered ${res.status}`);
+      engine = (await res.json()) as typeof engine;
+    } catch (err) {
+      reply.log.warn({ err: String(err) }, 'engine not reachable for history');
+      return reply.code(502).send({ error: 'ENGINE_UNAVAILABLE' });
+    }
+    const actions = opts.store ? await opts.store.actionsFor(req.params.id) : [];
+    return { ...engine, actions };
   });
 
   app.addHook('onClose', async () => {
