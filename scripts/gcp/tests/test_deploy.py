@@ -34,7 +34,7 @@ class DeploymentTests(unittest.TestCase):
 
     def test_dependency_urls_and_secret_isolation(self):
         expected = {
-            "ingest-api": ({"ENGINE_URL": "engine"}, {"DATABASE_URL": "ingest-database-url",
+            "ingest-api": ({"ENGINE_URL": "engine", "TWIN_URL": "twin"}, {"DATABASE_URL": "ingest-database-url",
                                                      "ADMIN_API_KEY": "ingest-admin-key"}),
             "engine": ({"GATEWAY_URL": "telstra-gateway", "INGEST_URL": "ingest-api"},
                        {"DATABASE_URL": "engine-database-url"}),

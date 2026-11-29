@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import { CauseMark } from '../components/CauseMark.tsx';
+import { FaultPanel } from '../components/FaultPanel.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { KpiRow } from '../components/KpiRow.tsx';
 import { MeterMap } from '../components/MeterMap.tsx';
 import { OtherIncidents } from '../components/OtherIncidents.tsx';
 import { RecentlyClosed } from '../components/RecentlyClosed.tsx';
 import { VerdictCard } from '../components/VerdictCard.tsx';
+import { CONTROLS_AVAILABLE, isBusy, useTwinStatus } from '../data/twin.ts';
 import type { ClosedIncident, Incident, Meter } from '../types.ts';
 import { CAUSE_STYLE, CAUSES } from '../utils/causes.ts';
 import { areaName, clockWithZone, count } from '../utils/format.ts';
@@ -26,6 +29,9 @@ interface Props {
 /** Screen 01 in Figma: numbers on top, the map, and the selected incident on the right. */
 export function OverviewPage(props: Props) {
   const { meters, incidents, listed, selected, now } = props;
+  const [panelOpen, setPanelOpen] = useState(false);
+  // Ask the twin what it's doing every few seconds, to show "Twin: playing ..." next to the button.
+  const { status: twinStatus, refresh: refreshTwin } = useTwinStatus(true, 3000);
   const lastUpdate = incidents
     .map((i) => i.updatedAt)
     .sort()
@@ -52,10 +58,33 @@ export function OverviewPage(props: Props) {
               Replay
             </button>
           </fieldset>
-          {/* Wired up in task 7 (scenario controls), which calls the twin service. */}
-          <button type="button" className="button button--primary" disabled title="Task 7">
-            <Icon name="play" /> Inject fault
-          </button>
+          {isBusy(twinStatus) && (
+            <span className="twin-pill small">
+              Twin: {twinStatus?.scenario} · {twinStatus?.sent} of {twinStatus?.total} sent
+            </span>
+          )}
+          {/* Scenario controls (task 7): the twin breaks something, live. */}
+          <div className="fault-anchor">
+            <button
+              type="button"
+              className="button button--primary"
+              disabled={!CONTROLS_AVAILABLE}
+              title={
+                CONTROLS_AVAILABLE ? undefined : 'Needs the live backend (VITE_DATA_SOURCE=api)'
+              }
+              aria-expanded={panelOpen}
+              onClick={() => setPanelOpen((open) => !open)}
+            >
+              <Icon name="play" /> Inject fault
+            </button>
+            {panelOpen && (
+              <FaultPanel
+                status={twinStatus}
+                onClose={() => setPanelOpen(false)}
+                onChanged={refreshTwin}
+              />
+            )}
+          </div>
         </div>
       </div>
 

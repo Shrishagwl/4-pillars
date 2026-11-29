@@ -6,7 +6,7 @@ import httpx2
 import psycopg
 import pytest
 from test_gateway import FakeGateway
-from test_pipeline import METERS, NOW, network_outage_in_carlton, power_outage_on
+from test_pipeline import METERS, NOW, network_outage_in_carlton, power_outage_on, silent
 
 from engine import db
 from engine.contracts import Cause
@@ -103,6 +103,32 @@ def test_gateway_signals_feed_the_verdict():
     assert any(r.url.path == "/v1/network-availability" for r in fake.requests)
 
 
+def test_an_incident_past_the_window_still_gets_telstra_answers():
+    # A lone meter times out; its SIM can't be located at first. 20 minutes later (outside the
+    # 15-minute clustering window, still inside the 45-minute linger) the SIM turns up somewhere
+    # else. The engine has to keep asking the gateway, or it never sees the move.
+    lone = Meter("T5-M01", "61450001", "T5", "Brunswick", "3056", "VIC", -37.77, 144.96)
+    meters = [lone, *(m for m in METERS if m.meter_id != "T5-M01")]
+    fake = FakeGateway(located={lone.msisdn: None})
+    gw = Gateway("http://gateway:8082", transport=httpx2.MockTransport(fake), auth=lambda _: {})
+    clock = Clock(NOW)
+    s = service(gateway=gw, clock=clock, meters=meters)
+    s.rebuild()
+    event = silent("T5-M01", 0, 7).model_copy(update={"msisdn": lone.msisdn})
+    s.accept([event])
+    [incident] = s.incidents
+    assert incident.assessment.result.cause is Cause.METER_FAULT
+
+    fake.located[lone.msisdn] = "FALSE"  # now seen somewhere else
+    clock.now = NOW + timedelta(minutes=20)
+    asked_before = len(fake.requests)
+    s.tick()
+    [incident] = s.incidents
+    assert len(fake.requests) > asked_before, "the gateway was not asked after the window"
+    assert incident.assessment.result.cause is Cause.TAMPER
+    assert incident.assessment.clues.outage_share is not None  # Network Availability was asked
+
+
 URL = os.environ.get("TEST_DATABASE_URL")
 
 
@@ -139,6 +165,20 @@ def test_writes_incidents_and_a_verdict_with_a_summary(store):
     assert latest[0]["incidentId"] == "inc-0001" and latest[0]["meterIds"][0] == "T5-M01"
 
 
+def test_first_verdict_time_stays_put_when_the_verdict_changes(store):
+    clock = Clock()
+    s = service(store=store, clock=clock)
+    s.rebuild()
+    events = with_uuids(power_outage_on("T5"))
+    s.accept(events[:3])  # a few last gasps: first verdict
+    clock.now = NOW + timedelta(minutes=2)
+    s.accept(events[3:])  # the rest arrive: the verdict is updated
+    assert count(store, "SELECT count(*) FROM engine.verdicts") >= 2
+    [latest] = store.latest_verdicts()
+    assert latest["firstVerdictAt"] == NOW.isoformat()
+    assert latest["updatedAt"] != latest["firstVerdictAt"]
+
+
 def test_a_restart_rebuilds_from_the_database_and_keeps_the_incident_id(store):
     clock = Clock()
     first = service(store=store, clock=clock)
@@ -153,6 +193,50 @@ def test_a_restart_rebuilds_from_the_database_and_keeps_the_incident_id(store):
     assert sorted(i.incident_id for i in second.incidents) == ids_before
     # New incidents keep counting up instead of reusing inc-0001.
     assert second._tracker._next_number == 3
+
+
+def test_a_restart_before_ingest_is_up_keeps_open_incidents(store):
+    # The engine and ingest-api restart together; ingest isn't answering yet, so the meter list
+    # can't load. The open incident must stay open (not be closed as "aged out") and be picked
+    # back up, with its id, as soon as the meter list loads.
+    clock = Clock()
+    first = service(store=store, clock=clock)
+    first.rebuild()
+    first.accept(with_uuids(power_outage_on("T5")))
+    [before] = first.incidents
+
+    ingest_up = False
+
+    def load():
+        if not ingest_up:
+            raise ConnectionError("ingest-api not up yet")
+        return list(METERS)
+
+    clock.now = NOW + timedelta(minutes=1)
+    second = EngineService(load, store=store, clock=clock, topology_refresh=timedelta(0))
+    second.rebuild()
+    assert count(store, "SELECT count(*) FROM engine.incidents WHERE closed_at IS NULL") == 1
+
+    second.tick()  # still down: nothing changes
+    assert count(store, "SELECT count(*) FROM engine.incidents WHERE closed_at IS NULL") == 1
+
+    ingest_up = True
+    second.tick()  # meter list loads: rebuild happens now
+    [after] = second.incidents
+    assert after.incident_id == before.incident_id
+    assert after.assessment.result.cause is Cause.POWER
+
+
+def test_the_close_reason_reaches_the_dashboard_feed(store):
+    clock = Clock()
+    s = service(store=store, clock=clock)
+    s.rebuild()
+    s.accept(with_uuids(power_outage_on("T5")))
+    clock.now = NOW + timedelta(hours=1)  # past the 45-minute linger
+    s.tick()
+    [closed] = store.latest_verdicts(include_closed_since=NOW)
+    assert closed["closedAt"] is not None
+    assert closed["closeReason"].startswith("still silent after 45 minutes")
 
 
 def test_an_aged_out_incident_is_closed_in_the_database(store):

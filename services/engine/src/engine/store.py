@@ -83,10 +83,13 @@ class EngineStore:
             (incident_id, opened_at, updated_at, closed_at, meter_ids, transformer_ids, suburbs),
         )
 
-    def close_incident(self, incident_id: str, closed_at: datetime) -> None:
+    def close_incident(
+        self, incident_id: str, closed_at: datetime, reason: str | None = None
+    ) -> None:
         self._conn.execute(
-            "UPDATE engine.incidents SET closed_at = %s, updated_at = %s WHERE incident_id = %s",
-            (closed_at, closed_at, incident_id),
+            """UPDATE engine.incidents SET closed_at = %s, updated_at = %s, close_reason = %s
+               WHERE incident_id = %s""",
+            (closed_at, closed_at, reason, incident_id),
         )
 
     def add_verdict(self, v: Verdict) -> None:
@@ -112,12 +115,16 @@ class EngineStore:
 
     def latest_verdicts(self, include_closed_since: datetime | None = None) -> list[dict]:
         """The newest verdict of every open incident (and of incidents closed since a time),
-        joined with the incident row: what the dashboard shows."""
+        joined with the incident row: what the dashboard shows. `firstVerdictAt` is when the
+        engine gave its first verdict, so first-quiet -> first-verdict doesn't grow later."""
         rows = self._conn.execute(
             """SELECT DISTINCT ON (i.incident_id)
                    i.incident_id, i.opened_at, i.updated_at, i.closed_at, i.meter_ids,
                    i.transformer_ids, i.suburbs, v.meter_count, v.cause, v.confidence,
-                   v.probabilities, v.action, v.evidence, v.summary, v.notice, v.created_at
+                   v.probabilities, v.action, v.evidence, v.summary, v.notice, v.created_at,
+                   (SELECT min(f.created_at) FROM engine.verdicts f
+                     WHERE f.incident_id = i.incident_id) AS first_verdict_at,
+                   i.close_reason
                FROM engine.incidents i JOIN engine.verdicts v USING (incident_id)
                WHERE i.closed_at IS NULL OR i.closed_at >= %s
                ORDER BY i.incident_id, v.id DESC""",
@@ -126,12 +133,13 @@ class EngineStore:
         keys = [
             "incidentId", "openedAt", "incidentUpdatedAt", "closedAt", "meterIds",
             "transformerIds", "suburbs", "meterCount", "cause", "confidence", "probabilities",
-            "action", "evidence", "summary", "notice", "updatedAt",
+            "action", "evidence", "summary", "notice", "updatedAt", "firstVerdictAt",
+            "closeReason",
         ]  # fmt: skip
         out = []
         for r in rows:
             item = dict(zip(keys, r, strict=True))
-            for k in ("openedAt", "incidentUpdatedAt", "closedAt", "updatedAt"):
+            for k in ("openedAt", "incidentUpdatedAt", "closedAt", "updatedAt", "firstVerdictAt"):
                 item[k] = item[k].isoformat() if item[k] else None
             if isinstance(item["probabilities"], str):
                 item["probabilities"] = json.loads(item["probabilities"])

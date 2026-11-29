@@ -63,6 +63,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DATABASE_URL: postgres://pillars:${POSTGRES_PASSWORD:-pillars-local}@postgres:5432/pillars?options=-csearch_path%3Dingest
       ENGINE_URL: http://engine:8084  # locally events go to the engine over HTTP; Pub/Sub in the cloud
+      TWIN_URL: http://twin:8085  # the dashboard's scenario controls go through ingest-api
     ports: ["8081:8081"]
     depends_on:
       postgres: { condition: service_healthy }

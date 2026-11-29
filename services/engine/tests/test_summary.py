@@ -25,12 +25,12 @@ NETWORK = verdict_for(network_outage_in_carlton(), outage_suburbs={"Carlton"})
 UNSURE = verdict_for(network_outage_in_carlton(), outage_suburbs=set())
 
 
-def test_template_says_what_happened_and_what_is_being_done():
+def test_template_says_what_happened_and_what_is_recommended():
     result = template_summary(POWER)
     assert result.source == "template"
     assert result.summary == (
         "20 meters went silent. The most likely cause is a power outage (90% confidence). "
-        "A power crew has been sent."
+        "Recommended: send a power crew."
     )
     assert "crew is on the way" in result.notice
 
@@ -105,3 +105,9 @@ def test_with_summary_even_if_the_model_tries_to_change_the_cause():
 def test_gemini_is_only_used_when_switched_on_and_set_up():
     assert generator_from_settings(Settings(llm_summary=False, gcp_project="p")) is None
     assert generator_from_settings(Settings(llm_summary=True, gcp_project="")) is None
+
+
+def test_the_summary_never_claims_someone_was_sent():
+    # The operator presses the button; until then nobody has gone anywhere.
+    for verdict in (POWER, NETWORK, UNSURE):
+        assert "has been sent" not in template_summary(verdict).summary

@@ -15,7 +15,7 @@ DEPENDENCIES = {
     "telstra-fake": {},
     "telstra-gateway": {"TELSTRA_BASE_URL": "telstra-fake"},
     "engine": {"GATEWAY_URL": "telstra-gateway", "INGEST_URL": "ingest-api"},
-    "ingest-api": {"ENGINE_URL": "engine"},
+    "ingest-api": {"ENGINE_URL": "engine", "TWIN_URL": "twin"},  # TWIN_URL: dashboard scenario controls
     "twin": {"TELSTRA_FAKE_URL": "telstra-fake", "INGEST_URL": "ingest-api"},
 }
 SECRETS = {

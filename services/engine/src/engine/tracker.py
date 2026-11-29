@@ -39,6 +39,7 @@ class Incident:
     assessment: Assessment
     history: list[Change] = field(default_factory=list)
     closed_at: datetime | None = None
+    close_reason: str | None = None  # plain English, shown on the dashboard
 
     @property
     def meter_ids(self) -> frozenset[str]:
@@ -166,9 +167,22 @@ class IncidentTracker:
                 still_open.append(incident)
                 continue
             incident.closed_at = now
+            incident.close_reason = self._close_reason(incident, now, signals)
             self.closed.append(incident)
         self.open = still_open
         return still_open
+
+    def _close_reason(self, incident: Incident, now: datetime, signals: Signals | None) -> str:
+        restored = (signals.restored if signals else None) or {}
+        if any(
+            (back := restored.get(m.meter.msisdn)) is not None and back >= m.silent_at
+            for m in incident.assessment.cluster.members
+        ):
+            return "meters back online"
+        if self._linger is None:
+            return "no meter went quiet in the last 15 minutes"
+        minutes = round(self._linger.total_seconds() / 60)
+        return f"still silent after {minutes} minutes; no longer tracked by the engine"
 
     def _still_dark(self, incident: Incident, now: datetime, signals: Signals | None) -> bool:
         """True when none of the incident's meters came back and it is younger than `linger`."""

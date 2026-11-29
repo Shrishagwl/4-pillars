@@ -1,6 +1,6 @@
 /**
  * The top of the app. It holds the state every screen shares:
- *   - which screen is showing (Overview or Incidents)
+ *   - which screen is showing (Overview, Incidents or Scenarios)
  *   - which incident is selected
  *   - what is typed in the search box
  *   - which incidents the operator has already acted on
@@ -12,6 +12,7 @@ import { TopNav } from './components/TopNav.tsx';
 import { useDashboardData } from './data/source.ts';
 import { IncidentPage } from './pages/IncidentPage.tsx';
 import { OverviewPage } from './pages/OverviewPage.tsx';
+import { ScenariosPage } from './pages/ScenariosPage.tsx';
 import type { Incident, View } from './types.ts';
 import { ACTION_TEXT } from './utils/causes.ts';
 
@@ -84,7 +85,9 @@ export default function App() {
         </p>
       )}
       <Toaster position="bottom-right" toastOptions={{ className: 'toast' }} />
-      {view === 'overview' ? (
+      {view === 'scenarios' ? (
+        <ScenariosPage incidents={data.incidents} onOpenIncident={(id) => goTo('incidents', id)} />
+      ) : view === 'overview' ? (
         <OverviewPage
           meters={data.meters}
           incidents={data.incidents}

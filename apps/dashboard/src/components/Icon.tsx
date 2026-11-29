@@ -11,6 +11,8 @@ const PATHS = {
   zap: ['M13 2 3 14h9l-1 8 10-12h-9l1-8z'],
   check: ['M20 6 9 17l-5-5'],
   arrowLeft: ['M19 12H5', 'm12 19-7-7 7-7'],
+  stop: ['M6 6h12v12H6z'],
+  key: ['M15 7a4 4 0 1 0-3.9 4.9L4 19v2h3v-2h2v-2h2l1.1-1.1A4 4 0 0 0 15 7z'],
 } as const;
 
 export type IconName = keyof typeof PATHS;

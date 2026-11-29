@@ -11,7 +11,7 @@ interface Props {
 const TABS: { id: View | 'scenarios' | 'evaluation'; label: string; ready: boolean }[] = [
   { id: 'overview', label: 'Overview', ready: true },
   { id: 'incidents', label: 'Incidents', ready: true },
-  { id: 'scenarios', label: 'Scenarios', ready: false }, // task 7
+  { id: 'scenarios', label: 'Scenarios', ready: true }, // task 7
   { id: 'evaluation', label: 'Evaluation', ready: false }, // task 10
 ];
 

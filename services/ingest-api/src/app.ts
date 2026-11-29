@@ -10,6 +10,7 @@ import { healthRoutes } from './routes/health.js';
 import { incidentRoutes } from './routes/incidents.js';
 import { locCallbackRoutes } from './routes/loc-callback.js';
 import { meterRoutes } from './routes/meters.js';
+import { twinRoutes } from './routes/twin.js';
 
 export interface BuildOptions {
   /** Turn logging off in tests. */
@@ -37,6 +38,13 @@ export async function buildApp(config: Config, opts: BuildOptions = {}) {
   if (store) await app.register(meterRoutes, { store, apiKey: config.adminApiKey });
   if (config.engineUrl) {
     await app.register(incidentRoutes, { engineUrl: config.engineUrl, store, fetch: opts.fetch });
+  }
+  if (config.twinUrl) {
+    await app.register(twinRoutes, {
+      twinUrl: config.twinUrl,
+      apiKey: config.adminApiKey,
+      fetch: opts.fetch,
+    });
   }
 
   return app;
