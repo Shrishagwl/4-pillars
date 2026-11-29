@@ -132,6 +132,7 @@ export default function App() {
         <ConceptPage
           meters={data.meters}
           incidents={data.incidents}
+          closed={data.closed}
           now={now}
           live={data.ready && !data.error}
           isDone={isDone}

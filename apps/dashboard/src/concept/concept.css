@@ -1,409 +1,238 @@
 /*
- * Concept: Telstra outage desk. Colours and type from Telstra's Able design system (read from
- * telstra.com's own CSS tokens); layout and colour discipline from ISA-101 control-room rules.
- * The Telstra fonts are licensed: they're used when installed, otherwise IBM Plex (bundled)
- * stands in, rather than falling back to Arial.
+ * Concept: Telstra control room + outage desk.
+ * Surfaces and colour use follow telstra.com (Able tokens): white + sand, navy ink, blue only
+ * for actions and selection, navy pill for the active view. State colour only as a small dot
+ * beside a word. Compact type, 1px borders, 6-8px radii, no decorative shadows.
+ * Telstra fonts are licensed: used when installed, otherwise bundled IBM Plex stands in.
  */
 
 .tx {
-  /* Able tokens */
-  --tx-ink: #131a35; /* textFixedPrimary */
-  --tx-blue: #0d54ff; /* accentPrimary */
-  --tx-blue-deep: #1a2e61; /* informative variant */
-  --tx-blue-soft: #6ccbfe; /* informative subtle */
-  --tx-critical: #d0021b;
-  --tx-critical-deep: #7e0221;
-  --tx-critical-wash: rgb(208 2 27 / 0.07);
-  --tx-moderate: #ec7201;
-  --tx-moderate-wash: rgb(236 114 1 / 0.14);
-  --tx-positive: #008a00;
-  --tx-surface: #ffffff;
-  --tx-canvas: #f2f2f7;
-  --tx-raised: #e7e8ee;
-  --tx-outline: rgb(128 128 135 / 0.2);
-  --tx-outline-strong: rgb(128 128 135 / 0.35);
-  --tx-dim: #5c5f6e;
-  --tx-row-brand: rgb(13 84 255 / 0.06);
-  --tx-row-brand-active: rgb(13 84 255 / 0.12);
+  --ink: #131a35;
+  --ink-2: #464a5c;
+  --ink-3: #6e7182;
+  --blue: #0d54ff;
+  --blue-deep: #1a326e;
+  --blue-wash: rgb(13 84 255 / 0.06);
+  --blue-wash-2: rgb(13 84 255 / 0.11);
+  --blue-soft: #6ccbfe;
+  --sand: #fbf8f3;
+  --white: #ffffff;
+  --field: #f2f2f7;
+  --line: rgb(128 128 135 / 0.22);
+  --line-2: rgb(128 128 135 / 0.38);
+  --r: 8px;
+  --r-sm: 6px;
 
-  --tx-text:
+  --text:
     "Telstra Text Variable", "Telstra Text", "IBM Plex Sans Variable", "Helvetica Neue", Helvetica,
     Arial, sans-serif;
-  --tx-display:
+  --display:
     "Telstra Display", "Telstra Text Variable", "IBM Plex Sans Variable", "Helvetica Neue",
     Helvetica, Arial, sans-serif;
 
-  min-height: 100vh;
+  height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--tx-canvas);
-  color: var(--tx-ink);
-  font-family: var(--tx-text);
-  font-size: 15px;
-  letter-spacing: -0.005em;
+  background: var(--sand);
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.tx button {
+  font: inherit;
+  color: inherit;
 }
 
 .tx-mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
 }
 
 .tx-dim {
-  color: var(--tx-dim);
+  color: var(--ink-3);
 }
 
-/* ---- header: Telstra lockup + live state ---- */
+.tx-small {
+  font-size: 13px;
+}
+
+.tx kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--line-2);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  background: var(--white);
+}
+
+/* ---------- top bar ---------- */
 .tx-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 12px 32px;
-  background: var(--tx-surface);
-  border-bottom: 1px solid var(--tx-outline);
+  gap: 20px;
+  padding: 10px 24px;
+  background: var(--white);
+  border-bottom: 1px solid var(--line);
+  flex: none;
 }
 
 .tx-lockup {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
 }
 
 .tx-lockup img {
-  height: 30px;
-}
-
-.tx-lockup__rule {
-  width: 1px;
-  height: 24px;
-  background: var(--tx-outline-strong);
+  height: 26px;
 }
 
 .tx-lockup__name {
-  font-family: var(--tx-display);
-  font-size: 18px;
+  font-family: var(--display);
+  font-size: 17px;
   font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
-.tx-lockup__name span {
-  font-weight: 400;
-  color: var(--tx-dim);
-  margin-left: 4px;
-}
-
-.tx-live {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  color: var(--tx-dim);
-}
-
-.tx-live i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--tx-positive);
-}
-
-.tx-live--down {
-  color: var(--tx-critical);
-  font-weight: 600;
-}
-
-.tx-live--down i {
-  background: var(--tx-critical);
-}
-
-/* ---- summary: one headline number, the rest as quiet facts ---- */
-.tx-summary {
+/* Active view = navy filled pill, like Telstra's "Personal" tab. */
+.tx-switch {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 32px;
-  padding: 24px 32px 20px;
-}
-
-.tx-headline {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  font-family: var(--tx-display);
-}
-
-.tx-headline b {
-  font-size: 56px;
-  line-height: 1;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-
-.tx-headline span {
-  font-size: 22px;
-  color: var(--tx-dim);
-}
-
-.tx-headline--act b {
-  color: var(--tx-critical);
-}
-
-.tx-headline--act span {
-  color: var(--tx-ink);
-}
-
-.tx-facts {
-  display: flex;
-  gap: 40px;
-  margin: 0;
-}
-
-.tx-facts dt {
-  font-size: 13px;
-  color: var(--tx-dim);
-}
-
-.tx-facts dd {
-  margin: 2px 0 0;
-  font-family: var(--tx-display);
-  font-size: 24px;
-  font-weight: 700;
-}
-
-.tx-facts dd span {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--tx-dim);
-}
-
-/* ---- main: the list leads; map and decision follow ---- */
-.tx-main {
-  flex: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(440px, 1fr);
-  gap: 16px;
-  padding: 0 32px 24px;
-  min-height: 0;
-}
-
-.tx-list,
-.tx-side {
-  background: var(--tx-surface);
-  border-radius: 16px;
-  overflow: hidden;
-  min-height: 0;
-}
-
-.tx-list {
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  align-self: start; /* fit the incidents; scroll only when the list is long */
-  max-height: 100%;
-}
-
-.tx-list__head,
-.tx-row {
-  display: grid;
-  grid-template-columns:
-    92px 48px minmax(100px, 0.9fr) minmax(150px, 1.1fr)
-    48px 108px minmax(190px, 1.3fr);
-  gap: 12px;
-  align-items: center;
-  padding: 0 20px;
-}
-
-.tx-list__head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding-top: 14px;
-  padding-bottom: 10px;
-  background: var(--tx-surface);
-  border-bottom: 1px solid var(--tx-outline);
-  font-size: 13px;
-  color: var(--tx-dim);
-}
-
-.tx-list ol {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.tx-row {
-  position: relative;
-  width: 100%;
-  min-height: 52px;
-  border: none;
-  border-bottom: 1px solid var(--tx-outline);
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.tx-row:hover {
-  background: var(--tx-row-brand);
-}
-
-.tx-row:focus-visible {
-  outline: 2px solid var(--tx-blue);
-  outline-offset: -2px;
-}
-
-/* Selected: Able's brand row tint with a blue edge. */
-.tx-row--on {
-  background: var(--tx-row-brand-active);
-}
-
-.tx-row--on::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 4px;
-  background: var(--tx-blue);
-}
-
-.tx-row--done {
-  color: var(--tx-dim);
-}
-
-.tx-area {
-  font-weight: 600;
-}
-
-.tx-cause {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.tx-num {
-  text-align: right;
-}
-
-.tx-rec {
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Actions are blue, like every Telstra action; red only ever marks state. */
-.tx-row--act .tx-rec {
-  color: var(--tx-blue);
-}
-
-/* Status chips: Able container colours; the word carries the meaning, not colour alone. */
-.tx-chip {
-  display: inline-block;
-  justify-self: start;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.tx-chip--act {
-  background: var(--tx-critical-wash);
-  color: var(--tx-critical-deep);
-  box-shadow: inset 0 0 0 1px rgb(208 2 27 / 0.35);
-}
-
-.tx-chip--wait {
-  background: var(--tx-moderate-wash);
-  color: #7a3b00;
-}
-
-.tx-chip--done,
-.tx-chip--ok {
-  background: var(--tx-raised);
-  color: var(--tx-dim);
-}
-
-/* Telstra signals: one small tag per API. */
-.tx-signals {
-  display: inline-flex;
   gap: 4px;
 }
 
-.tx-sig {
-  display: inline-grid;
-  place-items: center;
-  min-width: 30px;
-  height: 22px;
-  padding: 0 5px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+.tx-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 16px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.tx-sig--normal {
-  color: var(--tx-blue-deep);
-  box-shadow: inset 0 0 0 1px var(--tx-blue-soft);
+.tx-switch button:hover {
+  background: var(--field);
 }
 
-.tx-sig--notable {
-  background: var(--tx-blue);
-  color: #fff;
+.tx-switch button.is-on {
+  background: var(--ink);
+  color: var(--white);
 }
 
-.tx-sig--pending {
-  color: var(--tx-dim);
-  outline: 1px dashed var(--tx-outline-strong);
-  outline-offset: -1px;
+.tx-switch button.is-on kbd {
+  background: transparent;
+  border-color: rgb(255 255 255 / 0.4);
+  color: rgb(255 255 255 / 0.8);
 }
 
-.tx-sig--unasked {
-  color: #b8b9c2;
-}
-
-.tx-normal {
+/* Search = Telstra's grey pill field. */
+.tx-search {
+  flex: 1;
+  max-width: 420px;
+  margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 16px 20px;
-  color: var(--tx-dim);
+  gap: 8px;
+  padding: 0 14px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--ink-2);
 }
 
-.tx-legend {
-  margin: 0;
-  padding: 12px 20px;
-  display: flex;
-  flex-wrap: wrap;
+.tx-search input {
+  flex: 1;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  outline: none;
+}
+
+.tx-search:focus-within {
+  box-shadow: 0 0 0 2px var(--blue);
+}
+
+.tx-fresh {
+  display: inline-flex;
   align-items: center;
-  gap: 6px 10px;
+  gap: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tx-fresh > span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.tx-fresh small {
+  font-weight: 400;
   font-size: 12px;
-  color: var(--tx-dim);
-  border-top: 1px solid var(--tx-outline);
+  color: var(--ink-3);
 }
 
-/* ---- side ---- */
-.tx-side {
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
+.tx-fresh i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #008a00;
 }
 
-.tx-map {
-  position: relative;
-  height: 240px;
+.tx-fresh--down {
+  color: #d0021b;
+}
+
+.tx-fresh--down i {
+  background: #d0021b;
+}
+
+/* ---------- shared parts ---------- */
+.tx-panel {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  min-height: 0;
+  min-width: 0;
+}
+
+.tx-h {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--ink-3);
+}
+
+.tx-dot {
+  display: inline-block;
   flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 
-.tx-map .meter-map .leaflet-tile-pane {
-  filter: grayscale(1) contrast(0.75) brightness(1.08);
-  opacity: 0.55;
+.tx-dot--meter {
+  background: #c9cad2;
 }
 
-.tx-decision {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 20px 24px 24px;
+.tx-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
 }
 
 .tx-meta {
@@ -412,130 +241,610 @@
   gap: 8px;
   flex-wrap: wrap;
   margin: 0;
-  font-size: 13px;
-  color: var(--tx-dim);
+  font-size: 12px;
+  color: var(--ink-3);
 }
 
-.tx-rec-big {
+.tx-title {
   margin: 0;
-  font-family: var(--tx-display);
-  font-size: 26px;
-  line-height: 1.2;
+  font-family: var(--display);
+  font-size: 20px;
   font-weight: 700;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
 }
 
-.tx-because {
+.tx-title--big {
+  font-size: 24px;
+}
+
+.tx-empty {
+  padding: 20px;
   margin: 0;
+  color: var(--ink-3);
 }
 
-.tx-because svg {
-  margin-right: 6px;
-  vertical-align: baseline;
-}
-
-.tx-actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-top: 4px;
-}
-
-/* Telstra's primary button: blue pill, regular weight. */
-.tx-button {
-  padding: 12px 28px;
+.tx-link {
   border: none;
-  border-radius: 36px;
-  background: var(--tx-blue);
-  color: #fff;
-  font: inherit;
-  font-size: 16px;
+  background: none;
+  padding: 0;
+  text-align: left;
   cursor: pointer;
 }
 
-.tx-button:hover {
+.tx-link:hover {
+  color: var(--blue);
+}
+
+.tx-row-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Telstra buttons: pills. Blue filled = the one action; outlined blue = secondary. */
+.tx .tx-btn {
+  padding: 8px 18px;
+  border: 1.5px solid var(--blue);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--blue);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tx .tx-btn:hover {
+  background: var(--blue-wash);
+}
+
+.tx .tx-btn--primary {
+  background: var(--blue);
+  color: var(--white);
+}
+
+.tx .tx-btn--primary:hover {
   background: #0040d6;
 }
 
-.tx-button:focus-visible {
-  outline: 3px solid var(--tx-blue-soft);
+.tx-btn:focus-visible,
+.tx-switch button:focus-visible,
+.tx-q:focus-visible,
+.tx-area:focus-visible,
+.tx-filters button:focus-visible {
+  outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
 
-.tx-button:disabled {
-  background: var(--tx-raised);
-  color: var(--tx-dim);
+.tx .tx-btn:disabled {
+  border-color: var(--line-2);
+  background: var(--field);
+  color: var(--ink-3);
   cursor: default;
 }
 
-.tx-saving {
-  font-size: 14px;
-}
-
-.tx-saving__note {
-  color: var(--tx-dim);
-}
-
-.tx-h {
-  margin: 12px 0 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--tx-dim);
-}
-
-.tx-why {
+.tx-kv {
   margin: 0;
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
-.tx-why div {
+.tx-kv div {
   display: grid;
-  grid-template-columns: 170px 1fr;
+  grid-template-columns: 160px 1fr;
   gap: 12px;
 }
 
-.tx-why dt {
-  color: var(--tx-blue-deep);
-  font-weight: 600;
+.tx-kv dt {
+  color: var(--ink-3);
 }
 
-.tx-why dd {
+.tx-kv dd {
   margin: 0;
 }
 
-.tx-decision .timeline {
-  padding: 16px 0 0;
+.tx-kv--tight div {
+  grid-template-columns: 64px 1fr;
+}
+
+/* Telstra signals: one tag per API, word + state (never colour alone). */
+.tx-sigs {
+  display: grid;
+  gap: 6px;
+}
+
+.tx-sig {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+
+.tx-sig b {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 22px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--blue-deep);
+  box-shadow: inset 0 0 0 1px var(--blue-soft);
+}
+
+.tx-sig span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  font-size: 13px;
+}
+
+.tx-sig small {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.tx-sig--notable {
+  border-color: rgb(13 84 255 / 0.35);
+  background: var(--blue-wash);
+}
+
+.tx-sig--notable b {
+  background: var(--blue);
+  color: var(--white);
+  box-shadow: none;
+}
+
+.tx-sig--pending b {
+  color: var(--ink-3);
+  box-shadow: none;
+  outline: 1px dashed var(--line-2);
+}
+
+.tx-sig--unasked {
+  opacity: 0.55;
+}
+
+.tx-sig--unasked b {
+  color: var(--ink-3);
+  box-shadow: none;
+}
+
+.tx-hint {
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* Timeline from the incident page: flatten into the panel. */
+.tx .timeline {
+  padding: 14px 0 0;
   border: none;
-  border-top: 1px solid var(--tx-outline);
+  border-top: 1px solid var(--line);
   border-radius: 0;
   background: none;
 }
 
-.tx-decision .timeline__row--telstra .timeline__who {
-  color: var(--tx-blue);
+.tx .timeline__row--telstra .timeline__who {
+  color: var(--blue);
 }
 
-/* Laptops (1366-1500 px): give the list the room; the side panel narrows a little. */
-@media (max-width: 1500px) {
-  .tx-main {
-    grid-template-columns: minmax(0, 1.35fr) minmax(380px, 1fr);
-    padding: 0 24px 20px;
+/* ---------- control room ---------- */
+.tx-room {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px 16px;
+  gap: 12px;
+}
+
+.tx-strip {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  flex-wrap: wrap;
+  padding: 2px 4px;
+  font-size: 14px;
+}
+
+.tx-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tx-stat b,
+.tx-strip b {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.tx-strip__rule {
+  width: 1px;
+  height: 18px;
+  background: var(--line-2);
+}
+
+.tx-room__grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 340px;
+  grid-template-rows: minmax(0, 1fr) 190px;
+  grid-template-areas:
+    "areas map inspect"
+    "areas feed inspect";
+  gap: 12px;
+}
+
+.tx-areas {
+  grid-area: areas;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.tx-areas .tx-h {
+  padding: 12px 14px 8px;
+}
+
+.tx-areas ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 6px 6px;
+  overflow-y: auto;
+}
+
+.tx-area {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  padding: 8px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tx-area:hover:not(:disabled) {
+  background: var(--blue-wash);
+}
+
+.tx-area:disabled {
+  cursor: default;
+}
+
+.tx-area.is-on {
+  background: var(--blue-wash-2);
+}
+
+.tx-area__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.tx-area .tx-mono {
+  font-size: 12px;
+}
+
+.tx-area__bar {
+  grid-column: 1 / -1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--field);
+  overflow: hidden;
+}
+
+.tx-area__bar span {
+  display: block;
+  height: 100%;
+}
+
+.tx-canvas {
+  grid-area: map;
+  position: relative;
+  overflow: hidden;
+}
+
+.tx-canvas .meter-map .leaflet-tile-pane,
+.tx-context__map .meter-map .leaflet-tile-pane {
+  filter: grayscale(1) contrast(0.78) brightness(1.06) sepia(0.06);
+  opacity: 0.62;
+}
+
+.tx-maplegend {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 800;
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 6px 10px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: rgb(255 255 255 / 0.94);
+  font-size: 12px;
+}
+
+.tx-maplegend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tx-inspect {
+  grid-area: inspect;
+  overflow-y: auto;
+}
+
+.tx-inspect__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+
+.tx-cause-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0;
+  font-weight: 600;
+}
+
+.tx-cause-line .tx-dim {
+  font-weight: 400;
+}
+
+.tx-rec {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.tx-feed {
+  grid-area: feed;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.tx-feed .tx-h {
+  padding: 10px 14px 6px;
+}
+
+.tx-feed__list {
+  list-style: none;
+  margin: 0;
+  padding: 0 14px 8px;
+  overflow-y: auto;
+  font-size: 13px;
+}
+
+.tx-feed__list li {
+  display: grid;
+  grid-template-columns: 64px 10px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+/* ---------- outage desk ---------- */
+.tx-desk {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) 320px;
+  gap: 12px;
+  padding: 12px 16px 16px;
+}
+
+.tx-queue {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.tx-queue__head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 12px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tx-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.tx-filters button {
+  padding: 4px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--white);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tx-filters button.is-on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--white);
+}
+
+.tx-queue ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.tx-q {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 10px 14px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tx-q:hover {
+  background: var(--blue-wash);
+}
+
+.tx-q.is-on {
+  background: var(--blue-wash-2);
+}
+
+.tx-q.is-on::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--blue);
+}
+
+.tx-q.is-done {
+  color: var(--ink-3);
+}
+
+.tx-q__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.tx-q__title {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.tx-q__line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.tx-investigate {
+  overflow-y: auto;
+  padding: 18px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tx-investigate__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tx-decide {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: var(--r);
+  background: var(--sand);
+  border: 1px solid var(--line);
+}
+
+.tx-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.tx-decide__what {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.tx-decide .tx-dim {
+  margin: 0 0 6px;
+}
+
+.tx-context {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.tx-context__map {
+  position: relative;
+  height: 200px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--r) var(--r) 0 0;
+  overflow: hidden;
+}
+
+.tx-context__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+}
+
+.tx-meters {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  word-spacing: 4px;
+}
+
+.tx-related {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.tx-related .tx-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- laptops ---------- */
+@media (max-width: 1440px) {
+  .tx-room__grid {
+    grid-template-columns: 190px minmax(0, 1fr) 300px;
+    grid-template-rows: minmax(0, 1fr) 160px;
   }
 
-  .tx-summary,
-  .tx-bar {
-    padding-left: 24px;
-    padding-right: 24px;
+  .tx-desk {
+    grid-template-columns: 260px minmax(0, 1fr) 280px;
   }
 
-  .tx-list__head,
-  .tx-row {
-    grid-template-columns:
-      86px 44px minmax(90px, 0.9fr) minmax(130px, 1.1fr)
-      40px 100px minmax(150px, 1.2fr);
-    gap: 10px;
-    padding: 0 16px;
+  .tx-search {
+    max-width: 300px;
   }
 }
