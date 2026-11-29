@@ -35,11 +35,14 @@ describe.skipIf(!url)('operator actions', () => {
     pool = new pg.Pool({ connectionString: url });
     await pool.query('DROP SCHEMA IF EXISTS ingest CASCADE');
     await migrate(pool);
-    app = await buildApp(loadConfig({ ADMIN_API_KEY: 'demo-key', ENGINE_URL: 'http://engine.test' }), {
-      logger: false,
-      db: pool,
-      fetch: engine,
-    });
+    app = await buildApp(
+      loadConfig({ ADMIN_API_KEY: 'demo-key', ENGINE_URL: 'http://engine.test' }),
+      {
+        logger: false,
+        db: pool,
+        fetch: engine,
+      },
+    );
   });
   beforeEach(() => pool.query('TRUNCATE ingest.actions'));
   afterAll(async () => {

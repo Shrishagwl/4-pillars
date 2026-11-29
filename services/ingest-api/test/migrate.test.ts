@@ -21,7 +21,12 @@ describe.skipIf(!url)('ingest migrations', () => {
     const { rows } = await pool.query(
       "SELECT table_name FROM information_schema.tables WHERE table_schema = 'ingest' ORDER BY 1",
     );
-    expect(rows.map((r) => r.table_name)).toEqual(['actions', 'loc_events', 'meters', 'schema_migrations']);
+    expect(rows.map((r) => r.table_name)).toEqual([
+      'actions',
+      'loc_events',
+      'meters',
+      'schema_migrations',
+    ]);
   });
 
   it('is idempotent: running it again changes nothing', async () => {
