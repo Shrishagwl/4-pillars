@@ -27,9 +27,11 @@ interface Cluster {
   radiusM: number;
 }
 
-const TILES = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+// OpenStreetMap's own tiles: free with attribution, no key. (CARTO's basemaps now stamp "API KEY
+// REQUIRED" over every tile without a key.) app.css greys them out so the meters stand out.
+const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 export function MeterMap({ meters, incidents, selectedId, onSelect, focusId }: Props) {
   // useMemo means "only redo this work when meters or incidents change", not on every render.
