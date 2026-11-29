@@ -39,10 +39,12 @@ type Priority = 'act' | 'wait' | 'done';
 type Workspace = 'room' | 'desk';
 type Filter = 'all' | Priority;
 
+// 4. State colours from Telstra's own palette, not a web-component library:
+//    Earth 80 (Telstra's warm accent) for "needs action", Sky 40 for "waiting", Sand for done.
 const STATE_COLOR: Record<Priority, string> = {
-  act: '#d0021b', // Able critical
-  wait: '#ec7201', // Able moderate
-  done: '#9a9ba6',
+  act: '#f44e1a', // Earth 80
+  wait: '#6ccbfe', // Sky 40
+  done: '#b9b0a3', // Sand 60, a step darker so the dot is visible on white
 };
 const STATE_WORD: Record<Priority, string> = {
   act: 'Needs action',
@@ -529,7 +531,7 @@ function OutageDesk(s: Shared) {
           <Context s={s} incident={selected} />
         </>
       ) : (
-        <section className="tx-panel tx-investigate">
+        <section className="tx-panel tx-investigate tx-investigate--empty">
           <p className="tx-empty">All meters are reporting. Nothing needs attention.</p>
         </section>
       )}

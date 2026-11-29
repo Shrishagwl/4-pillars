@@ -8,20 +8,20 @@
 
 .tx {
   --ink: #131a35;
-  --ink-2: #464a5c;
-  --ink-3: #6e7182;
+  --ink-2: #131a35; /* Telstra sets nearly all text in Sky 100 */
+  --ink-3: #4a4d55; /* the one grey telstra.com uses, for small print */
   --blue: #0d54ff;
   --blue-deep: #1a2e61; /* Sky 80 */
   --blue-wash: rgb(216 240 254 / 0.55); /* Sky 20, light */
   --blue-wash-2: #d8f0fe; /* Sky 20 */
   --blue-soft: #6ccbfe;
-  --sand: #fef9ef; /* Sand 20 */
+  --sand: #fbf8f3; /* telstra.com's on-screen sand */
   --sand-40: #f5ede2; /* Sand 40 */
   --white: #ffffff;
   --field: #f2f2f7;
-  --line: rgb(212 205 195 / 0.7); /* Sand 60, warm */
-  --line-2: #d4cdc3; /* Sand 60 */
-  --r: 8px;
+  --line: rgb(19 26 53 / 0.08); /* hairline: navy at 8% */
+  --line-2: rgb(19 26 53 / 0.18);
+  --r: 12px;
   --r-sm: 6px;
 
   --text:
@@ -189,17 +189,20 @@
 }
 
 .tx-fresh--down {
-  color: #d0021b;
+  color: #c93a0e; /* Earth 80, darkened for AA text contrast */
 }
 
 .tx-fresh--down i {
-  background: #d0021b;
+  background: #f44e1a;
 }
 
 /* ---------- shared parts ---------- */
 .tx-panel {
   background: var(--white);
-  border: 1px solid var(--line);
+  border: none; /* like Telstra's cards: white on sand, no outline */
+  box-shadow:
+    0 1px 2px rgb(19 26 53 / 0.05),
+    0 4px 14px rgb(19 26 53 / 0.05);
   border-radius: var(--r);
   min-height: 0;
   min-width: 0;
@@ -552,7 +555,7 @@
 
 .tx-canvas .meter-map .leaflet-tile-pane,
 .tx-context__map .meter-map .leaflet-tile-pane {
-  filter: grayscale(1) contrast(0.78) brightness(1.06) sepia(0.06);
+  filter: grayscale(1) contrast(0.8) brightness(1.05);
   opacity: 0.62;
 }
 
@@ -764,10 +767,41 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 14px 16px;
+  padding: 18px 20px;
   border-radius: var(--r);
-  background: var(--sand-40);
-  border: none;
+  background: var(--blue); /* Sky 60 block: the one bold Telstra moment on the screen */
+  color: var(--white);
+}
+
+.tx-decide .tx-label,
+.tx-decide .tx-dim {
+  color: rgb(255 255 255 / 0.82);
+}
+
+/* On blue: white pill with navy text (primary), white outline (secondary), as on telstra.com. */
+.tx .tx-decide .tx-btn {
+  border-color: var(--white);
+  background: transparent;
+  color: var(--white);
+}
+
+.tx .tx-decide .tx-btn:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.tx .tx-decide .tx-btn--primary {
+  background: var(--white);
+  color: var(--ink);
+}
+
+.tx .tx-decide .tx-btn--primary:hover {
+  background: #e8eeff;
+}
+
+.tx .tx-decide .tx-btn:disabled {
+  background: rgb(255 255 255 / 0.2);
+  border-color: transparent;
+  color: rgb(255 255 255 / 0.8);
 }
 
 .tx-label {
@@ -845,4 +879,9 @@
   .tx-search {
     max-width: 300px;
   }
+}
+
+/* Nothing open: the investigation takes the context column too, instead of leaving it blank. */
+.tx-investigate--empty {
+  grid-column: 2 / -1;
 }
