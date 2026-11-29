@@ -9,12 +9,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Toaster, toast } from 'sonner';
 import { TopNav } from './components/TopNav.tsx';
+import { recordAction, type Saved, UNDO, wasActedOn } from './data/actions.ts';
 import { useDashboardData } from './data/source.ts';
 import { IncidentPage } from './pages/IncidentPage.tsx';
 import { OverviewPage } from './pages/OverviewPage.tsx';
 import { ScenariosPage } from './pages/ScenariosPage.tsx';
 import type { Incident, View } from './types.ts';
 import { ACTION_TEXT } from './utils/causes.ts';
+
+function warnIfNotSaved(result: Saved) {
+  if (result === 'key-needed') {
+    toast.warning('Shown here only, not saved', {
+      description: 'Enter the demo key on the Scenarios page to record actions.',
+    });
+  } else if (result === 'failed') {
+    toast.warning('Shown here only, not saved', {
+      description: 'The server could not be reached. Try again in a moment.',
+    });
+  }
+}
 
 export default function App() {
   // Mock data by default; the live backend when built with VITE_DATA_SOURCE=api.
@@ -50,8 +63,23 @@ export default function App() {
   );
   const selected = data.incidents.find((i) => i.incidentId === selectedId);
 
+  // After a refresh, ask ingest which open incidents the operator already acted on.
+  const checked = useRef(new Set<string>());
+  useEffect(() => {
+    for (const { incidentId } of data.incidents) {
+      if (checked.current.has(incidentId)) continue;
+      checked.current.add(incidentId);
+      wasActedOn(incidentId).then((done) => {
+        if (done) setDoneIds((ids) => (ids.includes(incidentId) ? ids : [...ids, incidentId]));
+      });
+    }
+  }, [data.incidents]);
+
   const isDone = (id: string) => doneIds.includes(id);
-  const undo = (id: string) => setDoneIds((ids) => ids.filter((x) => x !== id));
+  const undo = (id: string) => {
+    setDoneIds((ids) => ids.filter((x) => x !== id));
+    recordAction(id, UNDO).then(warnIfNotSaved);
+  };
   const act = (id: string) => {
     setDoneIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
     // Sonner handles stacking, hover-to-expand and timing, which hand-built toasts get wrong.
@@ -61,6 +89,7 @@ export default function App() {
         description: `${incident.incidentId} · ${incident.suburb}`,
         action: { label: 'Undo', onClick: () => undo(id) },
       });
+      recordAction(id, incident.action).then(warnIfNotSaved);
     }
   };
   const goTo = (nextView: View, id?: string) => {

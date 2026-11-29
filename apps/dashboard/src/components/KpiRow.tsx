@@ -15,8 +15,8 @@ interface Props {
 export function KpiRow({ meters, incidents, now }: Props) {
   const lastHour = incidents.filter((i) => now - new Date(i.openedAt).getTime() < 3_600_000);
   const silent = incidents.reduce((sum, i) => sum + i.meterCount, 0);
-  // First meter quiet -> first verdict. Not the latest update: a held meter's action changes
-  // 15 minutes in on purpose, and that isn't the engine being slow to decide.
+  // First Loss of Connectivity report -> first verdict. Not the latest update: a held meter's
+  // action changes 15 minutes in on purpose, and that isn't the engine being slow to decide.
   const verdictTimes = incidents.map(
     (i) => new Date(i.firstVerdictAt ?? i.updatedAt).getTime() - new Date(i.openedAt).getTime(),
   );
@@ -37,7 +37,7 @@ export function KpiRow({ meters, incidents, now }: Props) {
         note={`${percent(silent / Math.max(meters.length, 1))} of ${count(meters.length)}`}
       />
       <Kpi
-        label="First verdict after the first meter went quiet"
+        label="First verdict after Telstra reported the first meter"
         value={none ? '–' : duration(avgVerdict)}
         note={none ? undefined : 'average · target under 5 min'}
         tone={!none && avgVerdict >= 300_000 ? 'warn' : undefined}

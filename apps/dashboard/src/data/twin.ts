@@ -141,9 +141,20 @@ export function useTwinStatus(active: boolean, everyMs = 2000) {
 
   useEffect(() => {
     if (!active || !CONTROLS_AVAILABLE) return;
-    refresh();
-    const timer = setInterval(refresh, everyMs);
-    return () => clearInterval(timer);
+    // Wait for each answer before asking again. With setInterval, a slow twin (10 s timeouts)
+    // stacked up five requests at once and used up the browser's six connections to ingest-api,
+    // so the meter list and the live stream couldn't get through.
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const loop = async () => {
+      await refresh();
+      if (!stopped) timer = setTimeout(loop, everyMs);
+    };
+    loop();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [active, everyMs, refresh]);
 
   return { status, error, refresh };

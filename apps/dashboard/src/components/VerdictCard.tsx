@@ -66,8 +66,8 @@ export function VerdictCard({ incident, now, done, onAct, onDetails }: Props) {
       {holding && !done && (
         <p className="hold-status" role="status">
           <span className="hold-status__dot" aria-hidden="true" />
-          Holding. Rechecks at {clockWithZone(recheckAt(incident))}; if the meter is still silent, a
-          technician goes out.
+          Holding. Rechecks at {clockWithZone(recheckAt(incident))}; if the meter is still silent,
+          the engine will recommend sending a technician.
         </p>
       )}
 

@@ -10,6 +10,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { ClosedIncident, Incident, Meter } from '../types.ts';
+import { clockWithZone } from '../utils/format.ts';
 import { createMockData, type DashboardData } from './mockData.ts';
 
 export type Source = 'mock' | 'api';
@@ -49,6 +50,7 @@ export function useDashboardData(): LiveData {
 
     const stream = new EventSource(`${INGEST_URL}/incidents/stream`);
     stream.addEventListener('incidents', (event) => {
+      gotList = true;
       setIncidents(JSON.parse((event as MessageEvent<string>).data));
       setReady(true);
       setError(null);
@@ -58,10 +60,13 @@ export function useDashboardData(): LiveData {
     });
     // When the engine stops answering, ingest says so; the list on screen is then frozen at that
     // moment, so the operator must be told it isn't live any more.
+    let gotList = false;
     stream.addEventListener('engine-down', (event) => {
       const { since } = JSON.parse((event as MessageEvent<string>).data) as { since: string };
       setError(
-        `Not live: the engine stopped answering at ${clock(since)}. The incidents below are from before then.`,
+        gotList
+          ? `Not live: the engine stopped answering at ${clock(since)}. The incidents below are from before then.`
+          : `Not live: the engine stopped answering at ${clock(since)}. Incidents will show once it is back.`,
       );
     });
     stream.onerror = () =>
@@ -79,5 +84,5 @@ export function useDashboardData(): LiveData {
 }
 
 function clock(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' });
+  return clockWithZone(iso); // "22:07 AEDT", like every other time on screen
 }

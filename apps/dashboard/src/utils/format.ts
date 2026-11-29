@@ -66,6 +66,7 @@ export function clockWithZone(when: string | Date): string {
 
 /** Milliseconds -> "2m 40s" */
 export function duration(ms: number): string {
+  if (ms < 1000) return 'under 1s'; // the engine answers within a fraction of a second
   const totalSeconds = Math.round(ms / 1000);
   const m = Math.floor(totalSeconds / 60);
   const s = totalSeconds % 60;

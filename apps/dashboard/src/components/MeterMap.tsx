@@ -6,8 +6,8 @@
  * elements, which is what keeps it smooth.
  */
 import L from 'leaflet';
-import { useMemo } from 'react';
-import { Circle, CircleMarker, MapContainer, Marker, TileLayer } from 'react-leaflet';
+import { useEffect, useMemo, useRef } from 'react';
+import { Circle, CircleMarker, MapContainer, Marker, TileLayer, useMap } from 'react-leaflet';
 import { MAP_BOUNDS } from '../data/mockData.ts';
 import type { Incident, Meter } from '../types.ts';
 import { CAUSE_STYLE, ONLINE_COLOR } from '../utils/causes.ts';
@@ -42,7 +42,8 @@ export function MeterMap({ meters, incidents, selectedId, onSelect, focusId }: P
   );
 
   const focus = clusters.find((c) => c.incident.incidentId === focusId);
-  const bounds = focus ? boundsAround(focus) : MAP_BOUNDS;
+  const area = useMemo(() => boundsOfMeters(meters), [meters]);
+  const bounds = focus ? boundsAround(focus) : (area ?? MAP_BOUNDS);
   const isMini = focus !== undefined;
 
   return (
@@ -56,12 +57,14 @@ export function MeterMap({ meters, incidents, selectedId, onSelect, focusId }: P
       zoomSnap={0.25}
       zoomControl={!isMini}
       dragging={!isMini}
-      scrollWheelZoom={!isMini}
+      scrollWheelZoom={false}
       doubleClickZoom={!isMini}
       touchZoom={!isMini}
       keyboard={!isMini}
     >
       <TileLayer url={TILES} attribution={ATTRIBUTION} />
+      {!isMini && <WheelZoomAfterClick />}
+      {!isMini && area && <FitToArea area={area} />}
 
       {/* Incident areas first, so the meter dots are drawn on top of them. */}
       {clusters.map(({ incident, center, radiusM }) => {
@@ -114,6 +117,67 @@ export function MeterMap({ meters, incidents, selectedId, onSelect, focusId }: P
         ))}
     </MapContainer>
   );
+}
+
+type Box = [[number, number], [number, number]];
+
+/** The box around every meter with a location, or null before any have loaded. */
+function boundsOfMeters(meters: Meter[]): Box | null {
+  let south = 90;
+  let west = 180;
+  let north = -90;
+  let east = -180;
+  for (const m of meters) {
+    if (m.lat == null || m.lon == null) continue;
+    south = Math.min(south, m.lat);
+    north = Math.max(north, m.lat);
+    west = Math.min(west, m.lon);
+    east = Math.max(east, m.lon);
+  }
+  return south > north
+    ? null
+    : [
+        [south, west],
+        [north, east],
+      ];
+}
+
+/**
+ * Frame the area the meters are in, so a new area (say Frankston) shows up without a code change.
+ * Only when the area itself changes, not on every update, or it would undo the operator's zoom.
+ */
+function FitToArea({ area }: { area: Box }) {
+  const map = useMap();
+  const fitted = useRef('');
+  useEffect(() => {
+    const key = area
+      .flat()
+      .map((n) => n.toFixed(3))
+      .join(',');
+    if (key === fitted.current) return;
+    fitted.current = key;
+    map.fitBounds(area, { paddingTopLeft: [8, 64], paddingBottomRight: [8, 8] });
+  }, [map, area]);
+  return null;
+}
+
+/**
+ * Scrolling the page shouldn't zoom the map when the pointer passes over it. The wheel zooms
+ * only after the map is clicked, and stops again when the pointer leaves.
+ */
+function WheelZoomAfterClick() {
+  const map = useMap();
+  useEffect(() => {
+    const on = () => map.scrollWheelZoom.enable();
+    const off = () => map.scrollWheelZoom.disable();
+    map.on('click focus', on);
+    map.on('mouseout blur', off);
+    return () => {
+      map.off('click focus', on);
+      map.off('mouseout blur', off);
+    };
+  }, [map]);
+  return null;
 }
 
 // ---------- Helpers (plain functions, no React) ----------
