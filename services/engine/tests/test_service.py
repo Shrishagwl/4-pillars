@@ -209,6 +209,29 @@ def test_first_action_time_is_when_the_hold_ended_not_when_it_started(store):
     assert s.incidents[0].first_action_at == clock.now
 
 
+def test_a_restart_keeps_incidents_whose_meters_went_quiet_over_15_minutes_ago(store):
+    # Seen live: restarting the engine closed every incident older than the 15-minute window as
+    # "past tracking time while the engine was down", although its meters were still silent and
+    # a running engine keeps them open for 45 minutes.
+    clock = Clock()
+    first = service(store=store, clock=clock)
+    first.rebuild()
+    first.accept(with_uuids(power_outage_on("T5")))
+    clock.now = NOW + timedelta(minutes=20)
+    first.tick()
+    [before] = first.incidents  # out of the window, still tracked
+
+    second = service(store=store, clock=clock)  # restart 20 minutes in
+    second.rebuild()
+    [after] = second.incidents
+    assert after.incident_id == before.incident_id
+    assert count(store, "SELECT count(*) FROM engine.incidents WHERE closed_at IS NULL") == 1
+
+    clock.now = NOW + timedelta(hours=1)  # and it still closes on time afterwards
+    second.tick()
+    assert second.incidents == []
+
+
 def test_a_restart_rebuilds_from_the_database_and_keeps_the_incident_id(store):
     clock = Clock()
     first = service(store=store, clock=clock)
