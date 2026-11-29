@@ -49,6 +49,10 @@ function avoidableCost(action: Action, cause: Cause, meters: number): number {
   if (action === 'MANUAL_REVIEW') {
     return COSTS.manualReview + COSTS.reviewDelayShare * missed(cause, meters);
   }
+  if (action === 'HOLD_AND_RECHECK') {
+    // Same as the eval: a hold delays the fix by a share of doing nothing, with no operator time.
+    return COSTS.reviewDelayShare * missed(cause, meters);
+  }
   if (action === RIGHT_ACTION[cause]) return 0;
   const onSite: Action[] = ['DISPATCH_METER_TECH', 'INVESTIGATE_TAMPER'];
   if (onSite.includes(action) && onSite.includes(RIGHT_ACTION[cause])) {
@@ -100,20 +104,24 @@ export function sendsSomeone(action: Action): boolean {
 }
 
 /**
- * Truck visits avoided compared with the simplest rule (baseline B0): one visit per silent
- * meter, minus the one visit we make if the engine does send someone.
+ * What the simplest rule would cost here: baseline B0 in the eval, "send a technician to every
+ * transformer with a meter silent for 15 minutes" (one job per transformer). Priced with the same
+ * cost model and the engine's own probabilities, so it is an expected cost, not a best case.
  */
-export function dispatchesAvoided(incident: Incident): number {
-  return Math.max(0, incident.meterCount - (sendsSomeone(incident.action) ? 1 : 0));
+export function baselineCost(incident: Incident): number {
+  const jobs = Math.max(1, incident.transformerIds.length);
+  return (
+    expectedCost('DISPATCH_METER_TECH', incident.probabilities, incident.meterCount) +
+    (jobs - 1) * COSTS.truckRoll
+  );
 }
 
-/**
- * Dollars saved compared with the simplest rule (baseline B0 in the eval):
- * "send a technician to every meter that goes silent".
- */
+/** Expected avoidable cost of what the engine chose. */
+export function engineCost(incident: Incident): number {
+  return expectedCost(incident.action, incident.probabilities, incident.meterCount);
+}
+
+/** Dollars saved compared with baseline B0 (never negative). */
 export function savedDollars(incident: Incident): number {
-  const baseline = incident.meterCount * COSTS.truckRoll;
-  const ours =
-    visit(incident.action) + (incident.action === 'MANUAL_REVIEW' ? COSTS.manualReview : 0);
-  return Math.max(0, baseline - ours);
+  return Math.max(0, baselineCost(incident) - engineCost(incident));
 }

@@ -11,6 +11,7 @@ import { Circle, CircleMarker, MapContainer, Marker, TileLayer } from 'react-lea
 import { MAP_BOUNDS } from '../data/mockData.ts';
 import type { Incident, Meter } from '../types.ts';
 import { CAUSE_STYLE, ONLINE_COLOR } from '../utils/causes.ts';
+import { causeMarkSvg } from './CauseMark.tsx';
 
 interface Props {
   meters: Meter[];
@@ -162,11 +163,10 @@ function escapeHtml(text: string): string {
 }
 
 function labelIcon(incident: Incident, selected: boolean): L.DivIcon {
-  const color = CAUSE_STYLE[incident.cause].color;
   const text = `${escapeHtml(incident.suburb)} · ${incident.meterCount}`;
   return L.divIcon({
     className: 'map-label-anchor',
     iconSize: [0, 0],
-    html: `<span class="map-label${selected ? ' map-label--selected' : ''}"><i style="background:${color}"></i>${text}</span>`,
+    html: `<span class="map-label${selected ? ' map-label--selected' : ''}">${causeMarkSvg(incident.cause)}${text}</span>`,
   });
 }

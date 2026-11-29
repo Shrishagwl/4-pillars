@@ -1,9 +1,10 @@
 import type { Incident } from '../types.ts';
-import { ACTION_TEXT, CAUSE_STYLE, needsReview, REVIEW_STYLE } from '../utils/causes.ts';
-import { timeAgo } from '../utils/format.ts';
+import { ACTION_TEXT, CAUSE_STYLE, needsReview, REVIEW_STYLE, recheckAt } from '../utils/causes.ts';
+import { clockWithZone, timeAgo } from '../utils/format.ts';
 import { CausePill } from './CausePill.tsx';
 import { ConfidenceDonut } from './ConfidenceDonut.tsx';
 import { ProbabilityBars } from './ProbabilityBars.tsx';
+import { TelstraSignals } from './TelstraSignals.tsx';
 
 interface Props {
   incident: Incident;
@@ -16,6 +17,9 @@ interface Props {
 /** The card on the right of the Overview: cause, confidence and what to do (task 6). */
 export function VerdictCard({ incident, now, done, onAct, onDetails }: Props) {
   const review = needsReview(incident);
+  // While the engine holds a lone meter, waiting IS the recommendation, so it isn't a button;
+  // sending someone early is the override and gets the quieter button.
+  const holding = incident.action === 'HOLD_AND_RECHECK';
   const color = review ? REVIEW_STYLE.color : CAUSE_STYLE[incident.cause].color;
 
   return (
@@ -55,10 +59,25 @@ export function VerdictCard({ incident, now, done, onAct, onDetails }: Props) {
         </section>
       )}
 
+      <TelstraSignals incident={incident} />
+
       <ProbabilityBars incident={incident} />
 
+      {holding && !done && (
+        <p className="hold-status" role="status">
+          <span className="hold-status__dot" aria-hidden="true" />
+          Holding. Rechecks at {clockWithZone(recheckAt(incident))}; if the meter is still silent, a
+          technician goes out.
+        </p>
+      )}
+
       <div className="button-row">
-        <button type="button" className="button button--primary" onClick={onAct} disabled={done}>
+        <button
+          type="button"
+          className={`button ${holding ? 'button--ghost' : 'button--primary'}`}
+          onClick={onAct}
+          disabled={done}
+        >
           {done ? ACTION_TEXT[incident.action].done : ACTION_TEXT[incident.action].button}
         </button>
         <button type="button" className="button button--ghost" onClick={onDetails}>

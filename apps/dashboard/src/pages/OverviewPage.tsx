@@ -1,3 +1,4 @@
+import { CauseMark } from '../components/CauseMark.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { KpiRow } from '../components/KpiRow.tsx';
 import { MeterMap } from '../components/MeterMap.tsx';
@@ -5,7 +6,7 @@ import { OtherIncidents } from '../components/OtherIncidents.tsx';
 import { VerdictCard } from '../components/VerdictCard.tsx';
 import type { Incident, Meter } from '../types.ts';
 import { CAUSE_STYLE, CAUSES } from '../utils/causes.ts';
-import { count, timeAgo } from '../utils/format.ts';
+import { clockWithZone, count } from '../utils/format.ts';
 
 interface Props {
   meters: Meter[];
@@ -34,8 +35,10 @@ export function OverviewPage(props: Props) {
         <div>
           <h1>Grid &amp; network triage</h1>
           <p className="muted">
-            {count(meters.length)} smart meters across Coburg and Brunswick · updated{' '}
-            {lastUpdate ? timeAgo(lastUpdate, now) : 'never'}
+            {count(meters.length)} smart meters across Coburg and Brunswick ·{' '}
+            {lastUpdate
+              ? `updated ${clockWithZone(lastUpdate)}`
+              : `waiting for the first meter events (${clockWithZone(new Date(now))})`}
           </p>
         </div>
         <div className="page-header__actions">
@@ -71,7 +74,7 @@ export function OverviewPage(props: Props) {
           <ul className="map-overlay map-overlay--legend">
             {CAUSES.map((cause) => (
               <li key={cause}>
-                <span className="dot" style={{ background: CAUSE_STYLE[cause].color }} />
+                <CauseMark cause={cause} />
                 {CAUSE_STYLE[cause].label}
               </li>
             ))}
@@ -94,7 +97,7 @@ export function OverviewPage(props: Props) {
           ) : (
             <article className="card empty-card">
               <span className="dot" style={{ background: 'var(--shamrock-60)' }} />
-              No open incidents. All meters are reporting.
+              No open incidents. All {count(meters.length)} meters are reporting.
             </article>
           )}
           <OtherIncidents

@@ -4,24 +4,8 @@
  * Change a value here and it changes everywhere.
  */
 
-@font-face {
-  font-family: "Telstra Display";
-  src: url("/fonts/TelstraDisplay-Regular.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Telstra Display";
-  src: url("/fonts/TelstraDisplay-Medium.woff2") format("woff2");
-  font-weight: 500;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Telstra Display";
-  src: url("/fonts/TelstraDisplay-Bold.woff2") format("woff2");
-  font-weight: 700;
-  font-display: swap;
-}
+/* Telstra Display is Telstra's licensed brand font, so we use Inter (open source, SIL OFL),
+ * bundled by @fontsource-variable/inter in main.tsx: no font files fetched from the web. */
 
 :root {
   /* Telstra palette */
@@ -51,13 +35,12 @@
   --muted: var(--grey-80);
   --line: var(--grey-20);
   --primary: var(--sky-60);
-  --brand-gradient: linear-gradient(135deg, var(--sky-80) 0%, var(--sky-60) 100%);
 
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 20px;
 
-  font-family: "Telstra Display", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   line-height: 1.4;
   color: var(--text);
   background: var(--bg);

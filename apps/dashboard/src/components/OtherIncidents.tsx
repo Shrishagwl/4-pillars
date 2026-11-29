@@ -1,6 +1,7 @@
 import type { Incident } from '../types.ts';
 import { CAUSE_STYLE, needsReview, REVIEW_STYLE } from '../utils/causes.ts';
 import { count, percent } from '../utils/format.ts';
+import { CauseMark } from './CauseMark.tsx';
 
 interface Props {
   incidents: Incident[];
@@ -11,7 +12,7 @@ interface Props {
 /** The short list under the verdict card on the Overview. */
 export function OtherIncidents({ incidents, onSelect, onViewAll }: Props) {
   return (
-    <article className="card other-incidents">
+    <article className="other-incidents">
       <header className="other-incidents__head">
         <h2 className="card-title">Other incidents</h2>
         <button type="button" className="link-button" onClick={onViewAll}>
@@ -32,11 +33,7 @@ export function OtherIncidents({ incidents, onSelect, onViewAll }: Props) {
                 className="other-incidents__row"
                 onClick={() => onSelect(incident.incidentId)}
               >
-                <span
-                  className="dot"
-                  style={{ background: CAUSE_STYLE[incident.cause].color }}
-                  aria-hidden="true"
-                />
+                <CauseMark cause={incident.cause} size={11} />
                 <span className="other-incidents__text">
                   <strong>{incident.suburb}</strong>
                   <span className="muted small">
