@@ -82,7 +82,7 @@ def create_app(settings: Settings | None = None, sink: EventSink | None = None) 
                 "migrations applied" if applied else "schema up to date", extra={"applied": applied}
             )
             state["conn"] = db.connect(settings.database_url)
-            store = EngineStore(state["conn"])
+            store = EngineStore(state["conn"], reconnect=lambda: db.connect(settings.database_url))
         else:
             log.warning("DATABASE_URL is not set: running without a database")
 
