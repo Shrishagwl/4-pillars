@@ -1,152 +1,241 @@
-/* Concept: high-performance HMI (ISA-101) outage desk. Grey canvas; colour only for priority. */
+/*
+ * Concept: Telstra outage desk. Colours and type from Telstra's Able design system (read from
+ * telstra.com's own CSS tokens); layout and colour discipline from ISA-101 control-room rules.
+ * The Telstra fonts are licensed: they're used when installed, otherwise IBM Plex (bundled)
+ * stands in, rather than falling back to Arial.
+ */
 
-.concept {
-  --cx-bg: #e6e7e9; /* neutral grey canvas, low glare */
-  --cx-panel: #f4f4f5;
-  --cx-line: #cfd2d6;
-  --cx-ink: #1d2128;
-  --cx-dim: #5b616b;
-  --cx-act: #c4161c;
-  --cx-wait: #b7791f;
+.tx {
+  /* Able tokens */
+  --tx-ink: #131a35; /* textFixedPrimary */
+  --tx-blue: #0d54ff; /* accentPrimary */
+  --tx-blue-deep: #1a2e61; /* informative variant */
+  --tx-blue-soft: #6ccbfe; /* informative subtle */
+  --tx-critical: #d0021b;
+  --tx-critical-deep: #7e0221;
+  --tx-critical-wash: rgb(208 2 27 / 0.07);
+  --tx-moderate: #ec7201;
+  --tx-moderate-wash: rgb(236 114 1 / 0.14);
+  --tx-positive: #008a00;
+  --tx-surface: #ffffff;
+  --tx-canvas: #f2f2f7;
+  --tx-raised: #e7e8ee;
+  --tx-outline: rgb(128 128 135 / 0.2);
+  --tx-outline-strong: rgb(128 128 135 / 0.35);
+  --tx-dim: #5c5f6e;
+  --tx-row-brand: rgb(13 84 255 / 0.06);
+  --tx-row-brand-active: rgb(13 84 255 / 0.12);
+
+  --tx-text:
+    "Telstra Text Variable", "Telstra Text", "IBM Plex Sans Variable", "Helvetica Neue", Helvetica,
+    Arial, sans-serif;
+  --tx-display:
+    "Telstra Display", "Telstra Text Variable", "IBM Plex Sans Variable", "Helvetica Neue",
+    Helvetica, Arial, sans-serif;
+
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--cx-bg);
-  color: var(--cx-ink);
+  background: var(--tx-canvas);
+  color: var(--tx-ink);
+  font-family: var(--tx-text);
   font-size: 15px;
+  letter-spacing: -0.005em;
 }
 
-.cx-mono {
+.tx-mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
 }
 
-.cx-dim {
-  color: var(--cx-dim);
+.tx-dim {
+  color: var(--tx-dim);
 }
 
-.cx-small {
-  font-size: 14px;
-  margin: 0;
-}
-
-/* ---- top bar: one dense line, like a control-room status bar ---- */
-.cx-bar {
+/* ---- header: Telstra lockup + live state ---- */
+.tx-bar {
   display: flex;
   align-items: center;
-  gap: 32px;
-  padding: 10px 24px;
-  background: var(--cx-panel);
-  border-bottom: 1px solid var(--cx-line);
+  justify-content: space-between;
+  padding: 12px 32px;
+  background: var(--tx-surface);
+  border-bottom: 1px solid var(--tx-outline);
 }
 
-.cx-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 700;
-}
-
-.cx-brand svg {
-  fill: var(--cx-ink);
-}
-
-.cx-counts {
+.tx-lockup {
   display: flex;
-  gap: 24px;
-  flex: 1;
-  align-items: baseline;
+  align-items: center;
+  gap: 14px;
 }
 
-.cx-count {
-  color: var(--cx-dim);
+.tx-lockup img {
+  height: 30px;
 }
 
-.cx-count b {
+.tx-lockup__rule {
+  width: 1px;
+  height: 24px;
+  background: var(--tx-outline-strong);
+}
+
+.tx-lockup__name {
+  font-family: var(--tx-display);
   font-size: 18px;
-  margin-right: 2px;
-}
-
-.cx-count--act,
-.cx-count--act b {
-  color: var(--cx-act);
   font-weight: 700;
 }
 
-.cx-count--wait b {
-  color: var(--cx-wait);
+.tx-lockup__name span {
+  font-weight: 400;
+  color: var(--tx-dim);
+  margin-left: 4px;
 }
 
-.cx-live {
+.tx-live {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: 14px;
+  color: var(--tx-dim);
 }
 
-.cx-live i {
+.tx-live i {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #4a8f5c; /* muted: normal state is not a "moment" */
+  background: var(--tx-positive);
 }
 
-.cx-live--down {
-  color: var(--cx-act);
+.tx-live--down {
+  color: var(--tx-critical);
+  font-weight: 600;
+}
+
+.tx-live--down i {
+  background: var(--tx-critical);
+}
+
+/* ---- summary: one headline number, the rest as quiet facts ---- */
+.tx-summary {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 24px 32px 20px;
+}
+
+.tx-headline {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-family: var(--tx-display);
+}
+
+.tx-headline b {
+  font-size: 56px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.tx-headline span {
+  font-size: 22px;
+  color: var(--tx-dim);
+}
+
+.tx-headline--act b {
+  color: var(--tx-critical);
+}
+
+.tx-headline--act span {
+  color: var(--tx-ink);
+}
+
+.tx-facts {
+  display: flex;
+  gap: 40px;
+  margin: 0;
+}
+
+.tx-facts dt {
+  font-size: 13px;
+  color: var(--tx-dim);
+}
+
+.tx-facts dd {
+  margin: 2px 0 0;
+  font-family: var(--tx-display);
+  font-size: 24px;
   font-weight: 700;
 }
 
-.cx-live--down i {
-  background: var(--cx-act);
+.tx-facts dd span {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--tx-dim);
 }
 
-/* ---- main split: the alarm list leads, the map and the decision follow ---- */
-.cx-main {
+/* ---- main: the list leads; map and decision follow ---- */
+.tx-main {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(420px, 1fr);
+  grid-template-columns: minmax(0, 1.3fr) minmax(440px, 1fr);
+  gap: 16px;
+  padding: 0 32px 24px;
   min-height: 0;
 }
 
-.cx-alarms {
-  border-right: 1px solid var(--cx-line);
-  overflow-y: auto;
+.tx-list,
+.tx-side {
+  background: var(--tx-surface);
+  border-radius: 16px;
+  overflow: hidden;
+  min-height: 0;
 }
 
-.cx-alarms__head,
-.cx-row {
+.tx-list {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  align-self: start; /* fit the incidents; scroll only when the list is long */
+  max-height: 100%;
+}
+
+.tx-list__head,
+.tx-row {
   display: grid;
-  grid-template-columns: 6px 64px minmax(120px, 1.2fr) minmax(130px, 1fr) 64px 56px minmax(
-      150px,
-      1.3fr
-    );
+  grid-template-columns:
+    92px 48px minmax(100px, 0.9fr) minmax(150px, 1.1fr)
+    48px 108px minmax(190px, 1.3fr);
   gap: 12px;
   align-items: center;
-  padding: 0 24px 0 0;
+  padding: 0 20px;
 }
 
-.cx-alarms__head {
+.tx-list__head {
   position: sticky;
   top: 0;
-  padding-top: 10px;
-  padding-bottom: 8px;
-  background: var(--cx-bg);
-  border-bottom: 1px solid var(--cx-line);
+  z-index: 1;
+  padding-top: 14px;
+  padding-bottom: 10px;
+  background: var(--tx-surface);
+  border-bottom: 1px solid var(--tx-outline);
   font-size: 13px;
-  color: var(--cx-dim);
+  color: var(--tx-dim);
 }
 
-.cx-alarms ol {
+.tx-list ol {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.cx-row {
+.tx-row {
+  position: relative;
   width: 100%;
-  min-height: 44px;
+  min-height: 52px;
   border: none;
-  border-bottom: 1px solid var(--cx-line);
+  border-bottom: 1px solid var(--tx-outline);
   background: none;
   font: inherit;
   color: inherit;
@@ -154,145 +243,299 @@
   cursor: pointer;
 }
 
-.cx-row:hover {
-  background: #dcdee1;
+.tx-row:hover {
+  background: var(--tx-row-brand);
 }
 
-.cx-row:focus-visible {
-  outline: 2px solid var(--cx-ink);
+.tx-row:focus-visible {
+  outline: 2px solid var(--tx-blue);
   outline-offset: -2px;
 }
 
-.cx-row--on {
-  background: var(--cx-panel);
-  box-shadow: inset 0 0 0 1px var(--cx-ink);
+/* Selected: Able's brand row tint with a blue edge. */
+.tx-row--on {
+  background: var(--tx-row-brand-active);
 }
 
-.cx-pri {
-  align-self: stretch;
+.tx-row--on::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--tx-blue);
 }
 
-.cx-row--done {
-  color: var(--cx-dim);
+.tx-row--done {
+  color: var(--tx-dim);
 }
 
-.cx-row--act .cx-rec {
-  color: var(--cx-act);
-  font-weight: 700;
-}
-
-.cx-area {
+.tx-area {
   font-weight: 600;
 }
 
-.cx-cause {
+.tx-cause {
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
 
-.cx-num {
+.tx-num {
   text-align: right;
 }
 
-.cx-normal {
-  padding: 14px 24px 14px 18px;
-  color: var(--cx-dim);
-  border-left: 6px solid #b5b9bf; /* grey: the normal state */
-  border-bottom: 1px solid var(--cx-line);
+.tx-rec {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* ---- side: small map, then the decision ---- */
-.cx-side {
+/* Actions are blue, like every Telstra action; red only ever marks state. */
+.tx-row--act .tx-rec {
+  color: var(--tx-blue);
+}
+
+/* Status chips: Able container colours; the word carries the meaning, not colour alone. */
+.tx-chip {
+  display: inline-block;
+  justify-self: start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tx-chip--act {
+  background: var(--tx-critical-wash);
+  color: var(--tx-critical-deep);
+  box-shadow: inset 0 0 0 1px rgb(208 2 27 / 0.35);
+}
+
+.tx-chip--wait {
+  background: var(--tx-moderate-wash);
+  color: #7a3b00;
+}
+
+.tx-chip--done,
+.tx-chip--ok {
+  background: var(--tx-raised);
+  color: var(--tx-dim);
+}
+
+/* Telstra signals: one small tag per API. */
+.tx-signals {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.tx-sig {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.tx-sig--normal {
+  color: var(--tx-blue-deep);
+  box-shadow: inset 0 0 0 1px var(--tx-blue-soft);
+}
+
+.tx-sig--notable {
+  background: var(--tx-blue);
+  color: #fff;
+}
+
+.tx-sig--pending {
+  color: var(--tx-dim);
+  outline: 1px dashed var(--tx-outline-strong);
+  outline-offset: -1px;
+}
+
+.tx-sig--unasked {
+  color: #b8b9c2;
+}
+
+.tx-normal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  color: var(--tx-dim);
+}
+
+.tx-legend {
+  margin: 0;
+  padding: 12px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: var(--tx-dim);
+  border-top: 1px solid var(--tx-outline);
+}
+
+/* ---- side ---- */
+.tx-side {
   display: flex;
   flex-direction: column;
-  min-height: 0;
   overflow-y: auto;
-  background: var(--cx-panel);
 }
 
-.cx-map {
+.tx-map {
   position: relative;
-  height: 260px;
+  height: 240px;
   flex: none;
-  border-bottom: 1px solid var(--cx-line);
 }
 
-.cx-map .meter-map .leaflet-tile-pane {
-  filter: grayscale(1) contrast(0.7) brightness(1.1);
-  opacity: 0.6;
+.tx-map .meter-map .leaflet-tile-pane {
+  filter: grayscale(1) contrast(0.75) brightness(1.08);
+  opacity: 0.55;
 }
 
-.cx-decision {
+.tx-decision {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 20px 24px 24px;
 }
 
-.cx-rec-big {
+.tx-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
   margin: 0;
-  font-size: 24px;
-  line-height: 1.25;
-  font-weight: 700;
+  font-size: 13px;
+  color: var(--tx-dim);
 }
 
-.cx-act {
-  align-self: flex-start;
-  padding: 10px 18px;
-  border: 1px solid var(--cx-ink);
-  border-radius: 3px;
-  background: var(--cx-panel);
-  color: var(--cx-ink);
-  font: inherit;
+.tx-rec-big {
+  margin: 0;
+  font-family: var(--tx-display);
+  font-size: 26px;
+  line-height: 1.2;
   font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.tx-because {
+  margin: 0;
+}
+
+.tx-because svg {
+  margin-right: 6px;
+  vertical-align: baseline;
+}
+
+.tx-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+/* Telstra's primary button: blue pill, regular weight. */
+.tx-button {
+  padding: 12px 28px;
+  border: none;
+  border-radius: 36px;
+  background: var(--tx-blue);
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
   cursor: pointer;
 }
 
-.cx-act--act {
-  background: var(--cx-act);
-  border-color: var(--cx-act);
-  color: #fff;
+.tx-button:hover {
+  background: #0040d6;
 }
 
-.cx-act:disabled {
+.tx-button:focus-visible {
+  outline: 3px solid var(--tx-blue-soft);
+  outline-offset: 2px;
+}
+
+.tx-button:disabled {
+  background: var(--tx-raised);
+  color: var(--tx-dim);
   cursor: default;
-  color: var(--cx-dim);
-  border-color: var(--cx-line);
 }
 
-.cx-h {
-  margin: 8px 0 0;
+.tx-saving {
+  font-size: 14px;
+}
+
+.tx-saving__note {
+  color: var(--tx-dim);
+}
+
+.tx-h {
+  margin: 12px 0 0;
   font-size: 13px;
   font-weight: 600;
-  color: var(--cx-dim);
+  color: var(--tx-dim);
 }
 
-.cx-why {
+.tx-why {
   margin: 0;
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 
-.cx-why div {
+.tx-why div {
   display: grid;
   grid-template-columns: 170px 1fr;
   gap: 12px;
 }
 
-.cx-why dt {
-  color: var(--cx-dim);
+.tx-why dt {
+  color: var(--tx-blue-deep);
+  font-weight: 600;
 }
 
-.cx-why dd {
+.tx-why dd {
   margin: 0;
 }
 
-/* The timeline component brings its own card; flatten it into this panel. */
-.cx-decision .timeline {
-  padding: 12px 0 0;
+.tx-decision .timeline {
+  padding: 16px 0 0;
   border: none;
-  border-top: 1px solid var(--cx-line);
+  border-top: 1px solid var(--tx-outline);
   border-radius: 0;
   background: none;
+}
+
+.tx-decision .timeline__row--telstra .timeline__who {
+  color: var(--tx-blue);
+}
+
+/* Laptops (1366-1500 px): give the list the room; the side panel narrows a little. */
+@media (max-width: 1500px) {
+  .tx-main {
+    grid-template-columns: minmax(0, 1.35fr) minmax(380px, 1fr);
+    padding: 0 24px 20px;
+  }
+
+  .tx-summary,
+  .tx-bar {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+
+  .tx-list__head,
+  .tx-row {
+    grid-template-columns:
+      86px 44px minmax(90px, 0.9fr) minmax(130px, 1.1fr)
+      40px 100px minmax(150px, 1.2fr);
+    gap: 10px;
+    padding: 0 16px;
+  }
 }
