@@ -11,11 +11,14 @@ export interface DashboardIncident extends Verdict {
   transformerIds: string[];
   meterIds: string[];
   openedAt: string;
+  /** When the engine gave its first verdict (openedAt is when the first meter went quiet). */
+  firstVerdictAt?: string;
 }
 
 /** What the engine's GET /incidents returns per incident. */
 interface EngineIncident extends Verdict {
   openedAt: string;
+  firstVerdictAt?: string;
   closedAt: string | null;
   meterIds: string[];
   transformerIds: string[];

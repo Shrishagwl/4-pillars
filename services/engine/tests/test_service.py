@@ -165,6 +165,20 @@ def test_writes_incidents_and_a_verdict_with_a_summary(store):
     assert latest[0]["incidentId"] == "inc-0001" and latest[0]["meterIds"][0] == "T5-M01"
 
 
+def test_first_verdict_time_stays_put_when_the_verdict_changes(store):
+    clock = Clock()
+    s = service(store=store, clock=clock)
+    s.rebuild()
+    events = with_uuids(power_outage_on("T5"))
+    s.accept(events[:3])  # a few last gasps: first verdict
+    clock.now = NOW + timedelta(minutes=2)
+    s.accept(events[3:])  # the rest arrive: the verdict is updated
+    assert count(store, "SELECT count(*) FROM engine.verdicts") >= 2
+    [latest] = store.latest_verdicts()
+    assert latest["firstVerdictAt"] == NOW.isoformat()
+    assert latest["updatedAt"] != latest["firstVerdictAt"]
+
+
 def test_a_restart_rebuilds_from_the_database_and_keeps_the_incident_id(store):
     clock = Clock()
     first = service(store=store, clock=clock)
