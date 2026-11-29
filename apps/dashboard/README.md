@@ -51,6 +51,7 @@ npx firebase-tools login
 npx firebase-tools deploy --only hosting
 ```
 
-The deploy first runs `npm run build:firebase -w @4p/dashboard`, which builds with
+The deploy first runs the root `npm run build:firebase` (no `/` in the command, because the
+Firebase CLI on Windows turns it into `\`), which builds the dashboard with
 `.env.firebase`: live data from ingest-api on Cloud Run. The Scenarios tab asks for the demo key
 (ingest-api's admin key) the first time you start a scenario.

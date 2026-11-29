@@ -2,7 +2,7 @@
   "hosting": {
     "public": "apps/dashboard/dist",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
-    "predeploy": ["npm run build -w @4p/contracts", "npm run build:firebase -w @4p/dashboard"],
+    "predeploy": ["npm run build:firebase"],
     "rewrites": [{ "source": "**", "destination": "/index.html" }],
     "headers": [
       {
