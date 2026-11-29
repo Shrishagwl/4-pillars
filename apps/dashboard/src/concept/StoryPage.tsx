@@ -23,7 +23,7 @@ interface DropEvent {
   eventTime: string;
 }
 
-interface Props {
+export interface StoryProps {
   meters: Meter[];
   incidents: Incident[];
   /** Closed in the last hour, newest first: what to show when nothing is open. */
@@ -74,7 +74,7 @@ const TODAY_NOTE: Record<Cause, string> = {
 
 const WAITING: Action[] = ['HOLD_AND_RECHECK', 'WAIT_FOR_NETWORK'];
 
-export function StoryPage(props: Props) {
+export function StoryPage(props: StoryProps) {
   const { incidents, meters, isDone } = props;
   const rank = (i: Incident) => (isDone(i.incidentId) ? 2 : WAITING.includes(i.action) ? 1 : 0);
   const ranked = [...incidents].sort((a, b) => rank(a) - rank(b) || b.meterCount - a.meterCount);
@@ -150,7 +150,7 @@ export function StoryPage(props: Props) {
   );
 }
 
-function Story(props: Props & { incident: Incident }) {
+export function Story(props: StoryProps & { incident: Incident }) {
   const { incident, meters } = props;
   const [history, setHistory] = useState<History | null>(null);
   const [events, setEvents] = useState<DropEvent[] | null>(null);
@@ -294,6 +294,12 @@ function Story(props: Props & { incident: Incident }) {
           <p className="st-source">Telstra Network Availability · Location Verification · grid</p>
           <h2>{insightHeadline(ev.get('Outage API'), incident.cause)}</h2>
           <ul>
+            {incident.cause === 'POWER' &&
+              (ev.get('Outage API') ?? '').startsWith('outage listed') && (
+                <li>
+                  But these meters sent a power-loss signal, so it's the power, not the network
+                </li>
+              )}
             <li>{locationLine(ev.get('Location Verification'), n)}</li>
             {gridLine(ev.get('Where'), incident.transformerIds) && (
               <li>{gridLine(ev.get('Where'), incident.transformerIds)}</li>

@@ -1,99 +1,50 @@
 /**
- * Design concept: Telstra control room + outage desk.
+ * Design concept (?concept): control room + outage desk.
  *
- * Two workspaces over the same live data and the same selection:
- *   Control room  what is happening, where, how bad, does someone need to act (map first)
- *   Outage desk   what needs attention, why the engine thinks so, what has been done (queue first)
+ * Calm and editorial: warm white page, a sand filter band, hairlines between panes, navy text,
+ * blue only for the active tab, selection and the one action. Every statement says where it came
+ * from and when ("Telstra Network Availability · as of 05:39 AEDT"), the assessment is worded as
+ * operators would ("Suspected power fault", "Isolated meter offline", "Cause undetermined"), and
+ * nothing claims more than the system knows ("Not confirmed in the field").
  *
- * Colour follows Telstra's own pages (telstra.com, Able design system): white and sand
- * (#FBF8F3) surfaces, navy ink, blue only for actions and selection, a navy pill for the active
- * view. State colours (Able critical / moderate) only appear as a small dot next to a word, so
- * the abnormal stands out because everything else is calm (ISA-101), and never by colour alone.
+ *   Control room  queue | map + event log | evidence by question, recommendation, owner
+ *   Outage desk   one table; Open shows the incident's story (answer first, four pillars)
  *
- * Nothing here is invented: no owners, restoration times or crews, because the system doesn't
- * track them. Open with ?concept on the dev server.
+ * Ownership is real: saved through ingest-api's actions (#103) as ASSIGN with the owner as the
+ * note, so it survives a refresh and shows in the incident's history.
  */
-import { type KeyboardEvent, useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CauseMark } from '../components/CauseMark.tsx';
-import { IncidentTimeline } from '../components/IncidentTimeline.tsx';
 import { MeterMap } from '../components/MeterMap.tsx';
-import { FROM_TELSTRA } from '../components/TelstraSignals.tsx';
-import type { Action, ClosedIncident, Incident, Meter } from '../types.ts';
+import { fetchHistory, recordAction, type Saved } from '../data/actions.ts';
+import type { Action, Cause, ClosedIncident, Incident, Meter } from '../types.ts';
 import { ACTION_TEXT, actionSentence, CAUSE_STYLE, humanise, recheckAt } from '../utils/causes.ts';
-import { savedDollars } from '../utils/costs.ts';
+import { chooseAction } from '../utils/costs.ts';
 import {
   clockSeconds,
   clockTime,
   clockWithZone,
   count,
   dollars,
-  percent,
   splitEvidence,
-  timeAgo,
 } from '../utils/format.ts';
+import { Story } from './StoryPage.tsx';
 import './concept.css';
-
-// ---------- shared model ----------
 
 type Priority = 'act' | 'wait' | 'done';
 type Workspace = 'room' | 'desk';
-type Filter = 'all' | Priority;
+type Show = 'all' | Priority | 'unassigned';
 
-// 4. State colours from Telstra's own palette, not a web-component library:
-//    Earth 80 (Telstra's warm accent) for "needs action", Sky 40 for "waiting", Sand for done.
-const STATE_COLOR: Record<Priority, string> = {
-  act: '#f44e1a', // Earth 80
-  wait: '#6ccbfe', // Sky 40
-  done: '#b9b0a3', // Sand 60, a step darker so the dot is visible on white
-};
-const STATE_WORD: Record<Priority, string> = {
-  act: 'Needs action',
-  wait: 'Waiting',
-  done: 'Handled',
-};
+const STATUS: Record<Priority, string> = { act: 'Needs action', wait: 'Waiting', done: 'Handled' };
 const WAITING: Action[] = ['HOLD_AND_RECHECK', 'WAIT_FOR_NETWORK'];
-const INK = '#131a35';
-
-type Signal = 'normal' | 'notable' | 'pending' | 'unasked';
-interface Signals {
-  loc: Signal;
-  na: Signal;
-  lv: Signal;
-  text: Record<'loc' | 'na' | 'lv', string>;
-}
-
-function signalsOf(incident: Incident): Signals {
-  const lines = new Map(incident.evidence.map(splitEvidence).map((e) => [e.label, e.detail]));
-  const na = lines.get('Outage API');
-  const lv = lines.get('Location Verification');
-  const naState: Signal =
-    !na || na.includes('not checked')
-      ? 'pending'
-      : na.startsWith('outage listed')
-        ? 'notable'
-        : 'normal';
-  const lvState: Signal =
-    lv === undefined
-      ? 'unasked'
-      : lv.includes('not checked')
-        ? 'pending'
-        : lv.includes('moved')
-          ? 'notable'
-          : 'normal';
-  return {
-    loc: 'normal',
-    na: naState,
-    lv: lvState,
-    text: {
-      loc: `Loss of Connectivity: ${lines.get('Reason codes') ?? 'reported'}`,
-      na: `Network Availability: ${na ?? 'not checked yet'}`,
-      lv:
-        lv === undefined
-          ? 'Location Verification: not asked (only for 3 meters or fewer)'
-          : `Location Verification: ${lv}`,
-    },
-  };
-}
+const OWNERS = [
+  'Unassigned',
+  'Network desk',
+  'Field crews',
+  'Meter services',
+  'Revenue protection',
+];
+const MAP_COLOR: Record<Priority, string> = { act: '#f44e1a', wait: '#1a2e61', done: '#a39b8f' };
 
 interface Props {
   meters: Meter[];
@@ -106,52 +57,148 @@ interface Props {
   onAct: (id: string) => void;
 }
 
-interface Shared extends Props {
-  ranked: Incident[];
-  priorityOf: (i: Incident) => Priority;
-  selected: Incident | undefined;
-  select: (id: string) => void;
-  goTo: (w: Workspace, id?: string) => void;
+// ---------- reading the engine's evidence in plain words ----------
+
+type Evidence = Map<string, string>;
+const evidenceOf = (i: Incident): Evidence =>
+  new Map(i.evidence.map(splitEvidence).map((e) => [e.label, e.detail]));
+
+function assessment(i: Incident, ev: Evidence): string {
+  if (i.confidence < 0.6) return 'Cause undetermined';
+  const sure = i.confidence >= 0.9;
+  switch (i.cause) {
+    case 'POWER':
+      return sure ? 'Power outage' : 'Suspected power fault';
+    case 'NETWORK':
+      return (ev.get('Outage API') ?? '').startsWith('outage listed')
+        ? 'Reported network outage'
+        : sure
+          ? 'Network outage'
+          : 'Suspected network outage';
+    case 'METER_FAULT':
+      return i.meterCount === 1 ? 'Isolated meter offline' : 'Suspected meter faults';
+    default:
+      return 'Suspected tampering';
+  }
 }
 
-// ---------- shell ----------
+function where(i: Incident): string {
+  const t = i.transformerIds;
+  const ts = t.length <= 2 ? t.join(', ') : `${t[0]} and ${t.length - 1} more`;
+  return `${i.suburb} · ${ts}`;
+}
+
+function statement(i: Incident, ev: Evidence): string {
+  if (i.confidence < 0.6) {
+    return "The signals don't point clearly to one cause yet, so an operator should decide. Not confirmed in the field.";
+  }
+  const listed = (ev.get('Outage API') ?? '').startsWith('outage listed');
+  const what: Record<Cause, string> = {
+    POWER: listed
+      ? 'Power-loss reports share a transformer. Telstra also lists a network outage here, but these meters sent a power-loss signal, so it is the power.'
+      : 'Power-loss reports share a transformer.',
+    NETWORK: listed
+      ? 'Telstra lists an outage over these meters.'
+      : 'Meters lost signal across several transformers with no power-loss signal.',
+    METER_FAULT:
+      i.meterCount === 1
+        ? 'One meter went quiet on its own, with no power-loss signal.'
+        : 'Several meters went quiet on their own.',
+    TAMPER: 'One meter went quiet and the evidence points at tampering.',
+  };
+  const held =
+    i.action === 'HOLD_AND_RECHECK'
+      ? ' The engine is holding it for 15 minutes, because lone meters often come back.'
+      : '';
+  return `${what[i.cause]}${held} Not confirmed in the field.`;
+}
+
+function powerLine(i: Incident, ev: Evidence): [string, string] {
+  const gasp = Number(ev.get('Reason codes')?.match(/(\d+)% detached/)?.[1] ?? 0);
+  const secs = Number(ev.get('Timing')?.match(/\((\d+) s apart\)/)?.[1] ?? Number.NaN);
+  const n = i.meterCount;
+  const within = Number.isFinite(secs)
+    ? ` All dropped within ${secs < 60 ? `${secs} s` : `${Math.round(secs / 60)} min`}.`
+    : '';
+  const text =
+    gasp === 0
+      ? n === 1
+        ? 'No power-loss signal: the meter just lost connection.'
+        : `No power-loss signal: all ${n} meters just lost connection.${within}`
+      : n === 1
+        ? 'The meter sent a power-loss signal (last gasp).'
+        : `${Math.round((n * gasp) / 100)} of ${n} meters reported power loss.${within}`;
+  return [text, `Telstra Loss of Connectivity · ${clockWithZone(i.openedAt)}`];
+}
+
+function networkLine(i: Incident, ev: Evidence): [string, string] {
+  const na = ev.get('Outage API');
+  const pct = na?.match(/covering (\d+)%/)?.[1];
+  const text =
+    !na || na.includes('not checked')
+      ? 'Not asked yet; excluded from the assessment.'
+      : na.startsWith('outage listed')
+        ? `Telstra lists an outage${pct ? ` covering ${pct}% of these meters` : ''}.`
+        : 'No outage listed for these meters.';
+  return [text, `Telstra Network Availability · as of ${clockWithZone(i.updatedAt)}`];
+}
+
+function locationLine(i: Incident, ev: Evidence): [string, string] {
+  const lv = ev.get('Location Verification');
+  if (lv === undefined) {
+    return [
+      'Not checked: only asked for 3 meters or fewer. Excluded from the assessment.',
+      'Telstra Location Verification',
+    ];
+  }
+  if (lv.includes('not checked'))
+    return ['No answer yet; excluded from the assessment.', 'Telstra Location Verification'];
+  const text = lv.includes('moved') ? `${lv[0].toUpperCase()}${lv.slice(1)}.` : `${lv}.`;
+  return [
+    text.replace(/^SIM/, 'The SIM'),
+    `Telstra Location Verification · as of ${clockWithZone(i.updatedAt)}`,
+  ];
+}
+
+function assetLine(i: Incident, ev: Evidence): [string, string] {
+  const pct = ev.get('Where')?.match(/(\d+)% of the meters/)?.[1];
+  const t = i.transformerIds;
+  const text =
+    t.length === 1
+      ? `Affected meters share transformer ${t[0]}${pct ? `; ${pct}% of its meters are silent` : ''}.`
+      : `Affected meters are on ${t.length} transformers${pct ? `; ${pct}% of their meters are silent` : ''}.`;
+  return [text, 'Meter register'];
+}
+
+// ---------- the page ----------
 
 export function ConceptPage(props: Props) {
-  const { incidents, isDone, live, now } = props;
+  const { meters, incidents, isDone, live } = props;
   const [workspace, setWorkspace] = useState<Workspace>('room');
   const [picked, setPicked] = useState<string | undefined>();
+  const [opened, setOpened] = useState<string | undefined>();
   const [query, setQuery] = useState('');
+  const [show, setShow] = useState<Show>('all');
+  const [owners, setOwners] = useState<Record<string, string>>({});
 
-  const priorityOf = (i: Incident): Priority =>
-    isDone(i.incidentId) ? 'done' : WAITING.includes(i.action) ? 'wait' : 'act';
-  const order: Record<Priority, number> = { act: 0, wait: 1, done: 2 };
-  const q = query.trim().toLowerCase();
-  const ranked = [...incidents]
-    .filter(
-      (i) =>
-        !q ||
-        i.suburb.toLowerCase().includes(q) ||
-        i.incidentId.toLowerCase().includes(q) ||
-        i.transformerIds.some((t) => t.toLowerCase().includes(q)) ||
-        i.meterIds.some((m) => m.toLowerCase().includes(q)),
-    )
-    .sort(
-      (a, b) =>
-        order[priorityOf(a)] - order[priorityOf(b)] ||
-        b.meterCount - a.meterCount ||
-        b.openedAt.localeCompare(a.openedAt),
-    );
-  // The selection follows the incident id, so a re-sort from a live update never swaps it.
-  const selected = ranked.find((i) => i.incidentId === picked) ?? ranked[0];
-  const goTo = (w: Workspace, id?: string) => {
-    if (id) setPicked(id);
-    setWorkspace(w);
-  };
+  // Owners come from each incident's history (the last ASSIGN action), fetched once per incident.
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    for (const { incidentId } of incidents) {
+      if (asked.current.has(incidentId)) continue;
+      asked.current.add(incidentId);
+      fetchHistory(incidentId).then((h) => {
+        const last = h?.actions.filter((a) => a.action === 'ASSIGN').at(-1);
+        if (last?.note) setOwners((o) => ({ ...o, [incidentId]: last.note as string }));
+      });
+    }
+  }, [incidents]);
 
-  // 1 / 2 switch workspace (not while typing in the search box).
+  // 1 / 2 switch workspace (not while typing).
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if ((e.target as HTMLElement).tagName === 'INPUT') return;
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === 'INPUT' || tag === 'SELECT') return;
       if (e.key === '1') setWorkspace('room');
       if (e.key === '2') setWorkspace('desk');
     };
@@ -159,574 +206,526 @@ export function ConceptPage(props: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const priorityOf = (i: Incident): Priority =>
+    isDone(i.incidentId) ? 'done' : WAITING.includes(i.action) ? 'wait' : 'act';
+  const ownerOf = (i: Incident) => owners[i.incidentId] ?? 'Unassigned';
+  const order: Record<Priority, number> = { act: 0, wait: 1, done: 2 };
+  const q = query.trim().toLowerCase();
+  const shown = [...incidents]
+    .filter(
+      (i) =>
+        !q ||
+        [i.incidentId, i.suburb, ...i.transformerIds, ...i.meterIds].some((s) =>
+          s.toLowerCase().includes(q),
+        ),
+    )
+    .filter((i) =>
+      show === 'all'
+        ? true
+        : show === 'unassigned'
+          ? ownerOf(i) === 'Unassigned'
+          : priorityOf(i) === show,
+    )
+    .sort(
+      (a, b) =>
+        order[priorityOf(a)] - order[priorityOf(b)] ||
+        b.meterCount - a.meterCount ||
+        b.openedAt.localeCompare(a.openedAt),
+    );
+  const selected = shown.find((i) => i.incidentId === picked) ?? shown[0];
+  const affected = shown.reduce((n, i) => n + i.meterCount, 0);
+  const needAction = shown.filter((i) => priorityOf(i) === 'act').length;
+  const unassigned = shown.filter((i) => ownerOf(i) === 'Unassigned').length;
+
   let lastChange = '';
-  for (const i of incidents)
-    if (Date.parse(i.updatedAt) > Date.parse(lastChange || '0')) lastChange = i.updatedAt;
-  const shared: Shared = { ...props, ranked, priorityOf, selected, select: setPicked, goTo };
-
-  return (
-    <div className="tx">
-      <header className="tx-bar">
-        <div className="tx-lockup">
-          <img src="/brand/telstra-logo.png" alt="Telstra" />
-          <span className="tx-lockup__name">4 Pillars</span>
-        </div>
-        <nav className="tx-switch" aria-label="Workspace">
-          <button
-            type="button"
-            className={workspace === 'room' ? 'is-on' : undefined}
-            onClick={() => setWorkspace('room')}
-          >
-            Control room <kbd>1</kbd>
-          </button>
-          <button
-            type="button"
-            className={workspace === 'desk' ? 'is-on' : undefined}
-            onClick={() => setWorkspace('desk')}
-          >
-            Outage desk <kbd>2</kbd>
-          </button>
-        </nav>
-        <label className="tx-search">
-          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-            <circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-            <path
-              d="M11 11l3.5 3.5"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
-          </svg>
-          <input
-            type="search"
-            placeholder="Suburb, incident, transformer or meter"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-        <span className={`tx-fresh${live ? '' : ' tx-fresh--down'}`} role="status">
-          <i aria-hidden="true" />
-          <span>
-            {live ? 'Live' : 'Not live'}
-            <small>
-              {lastChange
-                ? `last change ${clockSeconds(lastChange)}`
-                : clockWithZone(new Date(now))}
-            </small>
-          </span>
-        </span>
-      </header>
-
-      {workspace === 'room' ? <ControlRoom {...shared} /> : <OutageDesk {...shared} />}
-    </div>
-  );
-}
-
-// ---------- control room ----------
-
-function ControlRoom(s: Shared) {
-  const { meters, ranked, priorityOf, selected } = s;
-  const counts = { act: 0, wait: 0, done: 0 };
-  for (const i of ranked) counts[priorityOf(i)]++;
-  const silent = ranked.reduce((n, i) => n + i.meterCount, 0);
-
-  // Area health: every suburb with its meters, how many are silent and its worst state.
-  const areas = new Map<
-    string,
-    { meters: number; silent: number; worst: Priority | null; top?: Incident }
-  >();
-  for (const m of meters) {
-    const a = areas.get(m.suburb) ?? { meters: 0, silent: 0, worst: null };
-    a.meters++;
-    areas.set(m.suburb, a);
+  for (const i of incidents) {
+    if (!lastChange || Date.parse(i.updatedAt) > Date.parse(lastChange)) lastChange = i.updatedAt;
   }
-  const rank: Record<Priority, number> = { act: 0, wait: 1, done: 2 };
-  for (const i of ranked) {
-    const a = areas.get(i.suburb);
-    if (!a) continue;
-    a.silent += i.meterCount;
-    const p = priorityOf(i);
-    if (a.worst === null || rank[p] < rank[a.worst]) {
-      a.worst = p;
-      a.top = i;
-    }
-  }
-  const areaRows = [...areas.entries()].sort(
-    (x, y) =>
-      (x[1].worst === null ? 9 : rank[x[1].worst]) - (y[1].worst === null ? 9 : rank[y[1].worst]) ||
-      y[1].silent - x[1].silent,
-  );
 
-  return (
-    <div className="tx-room">
-      <section className="tx-strip" aria-label="Right now">
-        <Stat n={counts.act} label="need action" state={counts.act ? 'act' : null} />
-        <Stat n={counts.wait} label="waiting" state={counts.wait ? 'wait' : null} />
-        <Stat n={counts.done} label="handled" state={null} />
-        <span className="tx-strip__rule" />
-        <span>
-          <b className="tx-mono">{count(silent)}</b> of {count(meters.length)} meters silent{' '}
-          <span className="tx-dim">({percent(silent / Math.max(meters.length, 1))})</span>
-        </span>
-        <span>
-          <b className="tx-mono">{areaRows.filter(([, a]) => a.silent > 0).length}</b> of{' '}
-          {areas.size} areas affected
-        </span>
-      </section>
-
-      <div className="tx-room__grid">
-        <aside className="tx-panel tx-areas" aria-label="Areas">
-          <h2 className="tx-h">Areas</h2>
-          <ul>
-            {areaRows.map(([name, a]) => (
-              <li key={name}>
-                <button
-                  type="button"
-                  className={`tx-area${a.top && a.top === selected ? ' is-on' : ''}`}
-                  disabled={!a.top}
-                  onClick={() => a.top && s.select(a.top.incidentId)}
-                >
-                  <span className="tx-area__name">
-                    {a.worst ? <Dot state={a.worst} /> : <Dot state={null} />}
-                    {name}
-                  </span>
-                  <span className="tx-mono tx-dim">
-                    {a.silent > 0 ? `${count(a.silent)} silent` : 'normal'}
-                  </span>
-                  <span className="tx-area__bar" aria-hidden="true">
-                    <span
-                      style={{
-                        width: `${Math.min(100, (a.silent / Math.max(a.meters, 1)) * 100)}%`,
-                        background: a.worst ? STATE_COLOR[a.worst] : 'transparent',
-                      }}
-                    />
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </aside>
-
-        <section className="tx-panel tx-canvas" aria-label="Map">
-          <MeterMap
-            meters={meters}
-            incidents={ranked}
-            selectedId={selected?.incidentId}
-            onSelect={s.select}
-            colorOf={(i) => STATE_COLOR[priorityOf(i)]}
-          />
-          <ul className="tx-maplegend" aria-label="Legend">
-            <li>
-              <Dot state="act" /> Needs action
-            </li>
-            <li>
-              <Dot state="wait" /> Waiting
-            </li>
-            <li>
-              <Dot state="done" /> Handled
-            </li>
-            <li>
-              <span className="tx-dot tx-dot--meter" /> Meter reporting
-            </li>
-          </ul>
-        </section>
-
-        <aside className="tx-panel tx-inspect" aria-label="Selected incident">
-          {selected ? (
-            <Inspect s={s} incident={selected} />
-          ) : (
-            <p className="tx-empty">All meters are reporting. Nothing needs attention.</p>
-          )}
-        </aside>
-
-        <section className="tx-panel tx-feed" aria-label="Live events">
-          <h2 className="tx-h">Events</h2>
-          <EventFeed s={s} />
-        </section>
-      </div>
-    </div>
-  );
-}
-
-function Inspect({ s, incident }: { s: Shared; incident: Incident }) {
-  const p = s.priorityOf(incident);
-  const sig = signalsOf(incident);
-  return (
-    <div className="tx-inspect__body">
-      <p className="tx-meta">
-        <State state={p} />
-        <span className="tx-mono">{incident.incidentId}</span>· {timeAgo(incident.openedAt, s.now)}
-      </p>
-      <h2 className="tx-title">{incident.suburb}</h2>
-      <p className="tx-cause-line">
-        <CauseMark cause={incident.cause} color={INK} />
-        {CAUSE_STYLE[incident.cause].label}{' '}
-        <span className="tx-mono">{percent(incident.confidence)}</span>
-        <span className="tx-dim">
-          {' '}
-          · {incident.meterCount} {incident.meterCount === 1 ? 'meter' : 'meters'} · transformer{' '}
-          {incident.transformerIds.join(', ')}
-        </span>
-      </p>
-      <p className="tx-rec">{actionSentence(incident)}</p>
-      <div className="tx-sigs">
-        <SignalTag name="Loss of Connectivity" short="LoC" state={sig.loc} title={sig.text.loc} />
-        <SignalTag name="Network Availability" short="NA" state={sig.na} title={sig.text.na} />
-        <SignalTag name="Location Verification" short="LV" state={sig.lv} title={sig.text.lv} />
-      </div>
-      <div className="tx-row-actions">
-        <button
-          type="button"
-          className="tx-btn tx-btn--primary"
-          onClick={() => s.onAct(incident.incidentId)}
-          disabled={p === 'done'}
-        >
-          {p === 'done' ? s.doneText(incident) : ACTION_TEXT[incident.action].button}
-        </button>
-        <button
-          type="button"
-          className="tx-btn"
-          onClick={() => s.goTo('desk', incident.incidentId)}
-        >
-          Investigate
-        </button>
-      </div>
-    </div>
-  );
-}
-
-interface FeedItem {
-  at: string;
-  id: string;
-  text: string;
-  state: Priority | null;
-}
-
-function EventFeed({ s }: { s: Shared }) {
-  // Built from what the backend actually reports: openings, the latest verdict, closures.
-  const items: FeedItem[] = [];
-  for (const i of s.ranked) {
-    items.push({
-      at: i.openedAt,
-      id: i.incidentId,
-      text: `${i.suburb}: ${i.meterCount} meters went quiet`,
-      state: null,
-    });
-    if (i.updatedAt !== i.openedAt) {
-      items.push({
-        at: i.updatedAt,
-        id: i.incidentId,
-        text: `${i.suburb}: ${CAUSE_STYLE[i.cause].label.toLowerCase()} ${percent(i.confidence)}, ${ACTION_TEXT[i.action].button.toLowerCase()}`,
-        state: s.priorityOf(i),
-      });
-    }
-  }
-  for (const c of s.closed) {
-    items.push({
-      at: c.closedAt,
-      id: c.incidentId,
-      text: `${c.suburb}: closed, ${c.closeReason ?? 'meters back'}`,
-      state: 'done',
-    });
-  }
-  items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  if (items.length === 0) return <p className="tx-empty">No events in the last hour.</p>;
-  return (
-    <ol className="tx-feed__list">
-      {items.slice(0, 40).map((e) => (
-        <li key={`${e.id}-${e.at}-${e.text}`}>
-          <time className="tx-mono tx-dim" dateTime={e.at}>
-            {clockSeconds(e.at)}
-          </time>
-          {e.state ? <Dot state={e.state} /> : <span className="tx-dot tx-dot--meter" />}
-          <button
-            type="button"
-            className="tx-link"
-            onClick={() => s.ranked.some((i) => i.incidentId === e.id) && s.select(e.id)}
-          >
-            <span className="tx-mono">{e.id}</span> {e.text}
-          </button>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-// ---------- outage desk ----------
-
-function OutageDesk(s: Shared) {
-  const { ranked, priorityOf, selected } = s;
-  const [filter, setFilter] = useState<Filter>('all');
-  const shown = filter === 'all' ? ranked : ranked.filter((i) => priorityOf(i) === filter);
-  const counts = { all: ranked.length, act: 0, wait: 0, done: 0 };
-  for (const i of ranked) counts[priorityOf(i)]++;
-
-  const onQueueKey = (e: KeyboardEvent<HTMLElement>) => {
-    const step = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 }[e.key];
-    if (!step || shown.length === 0) return;
-    e.preventDefault();
-    const at = shown.findIndex((i) => i === selected);
-    const next = shown[Math.min(shown.length - 1, Math.max(0, at + step))];
-    s.select(next.incidentId);
-    document.getElementById(`q-${next.incidentId}`)?.focus();
+  const saveOwner = async (id: string, owner: string): Promise<Saved> => {
+    const result = await recordAction(id, 'ASSIGN', owner);
+    if (result !== 'failed' && result !== 'key-needed') setOwners((o) => ({ ...o, [id]: owner }));
+    return result;
   };
 
-  return (
-    <div className="tx-desk">
-      <aside className="tx-panel tx-queue" aria-label="Incident queue">
-        <div className="tx-queue__head">
-          <h2 className="tx-h">Queue</h2>
-          <fieldset className="tx-filters" aria-label="Filter by state">
-            {(['all', 'act', 'wait', 'done'] as Filter[]).map((f) => (
-              <button
-                key={f}
-                type="button"
-                className={filter === f ? 'is-on' : undefined}
-                onClick={() => setFilter(f)}
-              >
-                {f === 'all' ? 'All' : STATE_WORD[f]} <span className="tx-mono">{counts[f]}</span>
-              </button>
-            ))}
-          </fieldset>
-        </div>
-        <ol onKeyDown={onQueueKey}>
-          {shown.map((i) => {
-            const p = priorityOf(i);
-            return (
-              <li key={i.incidentId}>
-                <button
-                  id={`q-${i.incidentId}`}
-                  type="button"
-                  className={`tx-q${i === selected ? ' is-on' : ''}${p === 'done' ? ' is-done' : ''}`}
-                  onClick={() => s.select(i.incidentId)}
-                >
-                  <span className="tx-q__top">
-                    <State state={p} />
-                    <span className="tx-mono tx-dim">{clockTime(i.openedAt)}</span>
-                  </span>
-                  <span className="tx-q__title">{i.suburb}</span>
-                  <span className="tx-q__line">
-                    <CauseMark cause={i.cause} color={INK} />
-                    {CAUSE_STYLE[i.cause].label}
-                    <span className="tx-mono"> {percent(i.confidence)}</span>
-                    <span className="tx-dim">
-                      {' '}
-                      · {i.meterCount} {i.meterCount === 1 ? 'meter' : 'meters'}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-          {shown.length === 0 && <li className="tx-empty">Nothing here.</li>}
-        </ol>
-        <p className="tx-hint">
-          <kbd>j</kbd> <kbd>k</kbd> move · <kbd>1</kbd> <kbd>2</kbd> workspace
-        </p>
-      </aside>
+  const openStory = (id: string) => {
+    setPicked(id);
+    setOpened(id);
+    setWorkspace('desk');
+  };
+  const openedIncident =
+    incidents.find((i) => i.incidentId === opened) ??
+    props.closed.find((i) => i.incidentId === opened);
 
-      {selected ? (
-        <>
-          <Investigation s={s} incident={selected} />
-          <Context s={s} incident={selected} />
-        </>
+  return (
+    <div className="cx">
+      <header className="cx-top">
+        <div className="cx-brand">
+          <img src="/brand/telstra-logo.png" alt="Telstra" />
+          <b>4 Pillars</b>
+        </div>
+        <nav className="cx-tabs" aria-label="Workspace">
+          {(['room', 'desk'] as Workspace[]).map((w) => (
+            <button
+              key={w}
+              type="button"
+              className={workspace === w ? 'is-on' : undefined}
+              onClick={() => {
+                setWorkspace(w);
+                if (w === 'desk') setOpened(undefined);
+              }}
+            >
+              {w === 'room' ? 'Control room' : 'Outage desk'}
+            </button>
+          ))}
+        </nav>
+        <a className="cx-toplink" href="?story">
+          Story view
+        </a>
+      </header>
+
+      <section className="cx-head">
+        <div>
+          <h1>{workspace === 'room' ? 'Control room' : 'Outage desk'}</h1>
+          <p>Melbourne north · {count(meters.length)} smart meters</p>
+        </div>
+        <div className={`cx-prov${live ? '' : ' is-down'}`}>
+          <b>
+            <i aria-hidden="true" />
+            {live ? 'Live data' : 'Not live'}
+          </b>
+          <span>
+            Simulated meters (digital twin)
+            {lastChange ? ` · last change ${clockSeconds(lastChange)} AEDT` : ''}
+          </span>
+        </div>
+      </section>
+
+      <section className="cx-filter" aria-label="Filter">
+        <input
+          className="cx-search"
+          type="search"
+          placeholder="Find an incident, suburb, transformer or meter"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <label className="cx-show">
+          Show
+          <select value={show} onChange={(e) => setShow(e.target.value as Show)}>
+            <option value="all">All incidents</option>
+            <option value="act">Needs action</option>
+            <option value="wait">Waiting</option>
+            <option value="done">Handled</option>
+            <option value="unassigned">Unassigned</option>
+          </select>
+        </label>
+        <p className="cx-sum">
+          <b>{shown.length}</b> {shown.length === 1 ? 'incident' : 'incidents'} shown ·{' '}
+          <b>{count(affected)}</b> affected meters · <b>{needAction}</b> need action ·{' '}
+          <b>{unassigned}</b> unassigned
+        </p>
+      </section>
+
+      {workspace === 'room' ? (
+        <div className="cx-room">
+          <aside className="cx-queue" aria-label="Incident queue">
+            <h2 className="cx-pane">Incident queue</h2>
+            <ol>
+              {shown.map((i) => (
+                <li key={i.incidentId}>
+                  <button
+                    type="button"
+                    className={`cx-q${i === selected ? ' is-on' : ''}`}
+                    aria-label={`${assessment(i, evidenceOf(i))}, ${where(i)}, ${i.meterCount} ${i.meterCount === 1 ? 'meter' : 'meters'}, ${STATUS[priorityOf(i)]}`}
+                    aria-current={i === selected ? 'true' : undefined}
+                    onClick={() => setPicked(i.incidentId)}
+                  >
+                    <span className="cx-q__row cx-mono cx-dim">
+                      <span>{i.incidentId.toUpperCase()}</span>
+                      <span>{clockTime(i.openedAt)}</span>
+                    </span>
+                    <span className="cx-q__title">{assessment(i, evidenceOf(i))}</span>
+                    <span className="cx-dim">{where(i)}</span>
+                    <span className="cx-q__row">
+                      <span>
+                        {count(i.meterCount)} {i.meterCount === 1 ? 'meter' : 'meters'}
+                      </span>
+                      <Status p={priorityOf(i)} />
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {shown.length === 0 && <li className="cx-empty">No incidents match.</li>}
+            </ol>
+          </aside>
+
+          <section className="cx-centre">
+            <div className="cx-mapwrap">
+              <h2 className="cx-pane">Incident locations</h2>
+              <div className="cx-map">
+                <MeterMap
+                  meters={meters}
+                  incidents={shown}
+                  selectedId={selected?.incidentId}
+                  onSelect={setPicked}
+                  colorOf={(i) => MAP_COLOR[priorityOf(i)]}
+                  labelOf={(i) => i.transformerIds.join(', ')}
+                  quietMeters
+                  scale
+                />
+              </div>
+              <p className="cx-caption">
+                Each circle covers an incident's silent meters; the label is its transformer.
+              </p>
+            </div>
+            <EventLog
+              shown={shown}
+              closed={props.closed}
+              selectedId={selected?.incidentId}
+              onSelect={setPicked}
+            />
+          </section>
+
+          <aside className="cx-detail" aria-label="Selected incident">
+            {selected ? (
+              <Detail
+                key={selected.incidentId}
+                incident={selected}
+                priority={priorityOf(selected)}
+                owner={ownerOf(selected)}
+                doneText={props.doneText(selected)}
+                onAct={() => props.onAct(selected.incidentId)}
+                onSaveOwner={(o) => saveOwner(selected.incidentId, o)}
+                onOpenStory={() => openStory(selected.incidentId)}
+              />
+            ) : (
+              <p className="cx-empty">
+                All {count(meters.length)} meters are reporting. Nothing needs attention.
+              </p>
+            )}
+          </aside>
+        </div>
+      ) : openedIncident ? (
+        <div className="cx-storywrap">
+          <button type="button" className="cx-back" onClick={() => setOpened(undefined)}>
+            ← Back to the outage desk
+          </button>
+          <div className="st cx-embed">
+            <Story
+              meters={meters}
+              incidents={incidents}
+              closed={props.closed}
+              live={live}
+              isDone={isDone}
+              doneText={props.doneText}
+              onAct={props.onAct}
+              incident={openedIncident}
+            />
+          </div>
+        </div>
       ) : (
-        <section className="tx-panel tx-investigate tx-investigate--empty">
-          <p className="tx-empty">All meters are reporting. Nothing needs attention.</p>
-        </section>
+        <div className="cx-deskwrap">
+          <table className="cx-table">
+            <thead>
+              <tr>
+                <th>Incident</th>
+                <th>Assessment</th>
+                <th className="cx-num">Sure</th>
+                <th className="cx-num">Meters</th>
+                <th>Status</th>
+                <th>Owner</th>
+                <th>
+                  <span className="cx-sr">Open</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((i) => (
+                <tr key={i.incidentId}>
+                  <td>
+                    <span className="cx-mono">{i.incidentId.toUpperCase()}</span>
+                    <small>{where(i)}</small>
+                  </td>
+                  <td>
+                    <span className="cx-assess">
+                      <CauseMark cause={i.cause} color="#131a35" />
+                      {assessment(i, evidenceOf(i))}
+                    </span>
+                  </td>
+                  <td className="cx-num cx-mono">{Math.round(i.confidence * 100)}%</td>
+                  <td className="cx-num cx-mono">{count(i.meterCount)}</td>
+                  <td>
+                    <Status p={priorityOf(i)} />
+                  </td>
+                  <td>{ownerOf(i)}</td>
+                  <td className="cx-num">
+                    <button
+                      type="button"
+                      className="cx-btn"
+                      aria-label={`Open ${i.incidentId.toUpperCase()}`}
+                      onClick={() => openStory(i.incidentId)}
+                    >
+                      Open
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {shown.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="cx-empty">
+                    {incidents.length === 0
+                      ? `All ${count(meters.length)} meters are reporting. Nothing needs attention.`
+                      : 'No incidents match.'}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
 }
 
-function Investigation({ s, incident }: { s: Shared; incident: Incident }) {
-  const p = s.priorityOf(incident);
-  const held = incident.action === 'HOLD_AND_RECHECK';
-  const saved = savedDollars(incident);
-  const telstra = incident.evidence.map(splitEvidence).filter((e) => e.label in FROM_TELSTRA);
-  const engine = incident.evidence.map(splitEvidence).filter((e) => !(e.label in FROM_TELSTRA));
+function Status({ p }: { p: Priority }) {
   return (
-    <section className="tx-panel tx-investigate" aria-label="Investigation">
-      <header className="tx-investigate__head">
-        <p className="tx-meta">
-          <State state={p} />
-          <span className="tx-mono">{incident.incidentId}</span>· opened{' '}
-          {clockWithZone(incident.openedAt)}· {timeAgo(incident.openedAt, s.now)}
-        </p>
-        <h1 className="tx-title tx-title--big">
-          {incident.suburb} {CAUSE_STYLE[incident.cause].label.toLowerCase()}
-        </h1>
-      </header>
+    <span className={`cx-status cx-status--${p}`}>
+      {p === 'act' && <i aria-hidden="true" />}
+      {STATUS[p]}
+    </span>
+  );
+}
 
-      <div className="tx-decide">
-        <span className="tx-label">Recommended</span>
-        <p className="tx-decide__what">{actionSentence(incident)}</p>
-        <p className="tx-dim">
-          {CAUSE_STYLE[incident.cause].label}, {percent(incident.confidence)} sure
-          {held ? `. Rechecks at ${clockWithZone(recheckAt(incident))}` : ''}
-          {saved > 0
-            ? `. Expected saving ${dollars(saved)} vs. a technician to each silent transformer.`
-            : '.'}
+// ---------- event log ----------
+
+interface LogRow {
+  at: string;
+  id: string;
+  source: string;
+  text: string;
+}
+
+function EventLog(props: {
+  shown: Incident[];
+  closed: ClosedIncident[];
+  selectedId?: string;
+  onSelect: (id: string) => void;
+}) {
+  const [all, setAll] = useState(false);
+  const rows: LogRow[] = [];
+  for (const i of props.shown) {
+    const n = i.meterCount;
+    rows.push({
+      at: i.openedAt,
+      id: i.incidentId,
+      source: 'Loss of Connectivity',
+      text: `${n} ${n === 1 ? 'meter' : 'meters'} went quiet in ${i.suburb}.`,
+    });
+    rows.push({
+      at: i.updatedAt,
+      id: i.incidentId,
+      source: 'Engine',
+      text: `${assessment(i, evidenceOf(i))}, ${Math.round(i.confidence * 100)}% sure: ${ACTION_TEXT[i.action].button.toLowerCase()}.`,
+    });
+  }
+  for (const c of props.closed) {
+    rows.push({
+      at: c.closedAt,
+      id: c.incidentId,
+      source: 'Engine',
+      text: `Closed: ${c.closeReason ?? 'meters back online'}.`,
+    });
+  }
+  rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const visible = all ? rows.slice(0, 60) : rows.slice(0, 6);
+  const canSelect = new Set(props.shown.map((i) => i.incidentId));
+
+  return (
+    <div className="cx-log">
+      <h2 className="cx-pane">
+        Event log
+        <span className="cx-dim">
+          {visible.length} of {rows.length}
+        </span>
+      </h2>
+      <div className="cx-log__scroll">
+        <table className="cx-table cx-table--log">
+          <thead>
+            <tr>
+              <th>Time (AEDT)</th>
+              <th>Incident</th>
+              <th>Event</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((r) => (
+              <tr
+                key={`${r.id}-${r.at}-${r.source}`}
+                className={r.id === props.selectedId ? 'is-on' : undefined}
+              >
+                <td className="cx-mono">{clockSeconds(r.at)}</td>
+                <td>
+                  {canSelect.has(r.id) ? (
+                    <button type="button" className="cx-link" onClick={() => props.onSelect(r.id)}>
+                      {r.id.toUpperCase()}
+                    </button>
+                  ) : (
+                    <span className="cx-mono cx-dim">{r.id.toUpperCase()}</span>
+                  )}
+                </td>
+                <td>
+                  <span className="cx-dim">{r.source} · </span>
+                  {r.text}
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={3} className="cx-empty">
+                  No events in the last hour.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      {rows.length > 6 && (
+        <button type="button" className="cx-link cx-more" onClick={() => setAll((v) => !v)}>
+          {all ? 'Show fewer events' : `Show ${Math.min(rows.length, 60) - 6} more events`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ---------- detail ----------
+
+function Detail(props: {
+  incident: Incident;
+  priority: Priority;
+  owner: string;
+  doneText: string;
+  onAct: () => void;
+  onSaveOwner: (owner: string) => Promise<Saved>;
+  onOpenStory: () => void;
+}) {
+  const { incident: i, priority } = props;
+  const ev = evidenceOf(i);
+  const [draft, setDraft] = useState(props.owner);
+  const [saved, setSaved] = useState<Saved | null>(null);
+  useEffect(() => setDraft(props.owner), [props.owner]);
+
+  const lines: [string, [string, string]][] = [
+    ['Power', powerLine(i, ev)],
+    ['Network', networkLine(i, ev)],
+    ['Location', locationLine(i, ev)],
+    ['Asset context', assetLine(i, ev)],
+  ];
+  const probs = (Object.entries(i.probabilities) as [Cause, number][]).sort((a, b) => b[1] - a[1]);
+  const reason = ev.get('Verdict')?.match(/\(([^;)]*(?:\([^)]*\))?[^;)]*)/)?.[1];
+  const choice = chooseAction(i.probabilities, i.meterCount);
+  const held = i.action === 'HOLD_AND_RECHECK';
+  const review = i.confidence < 0.6;
+  const savedText: Record<Saved, string> = {
+    saved: 'Saved with the incident.',
+    local: 'Shown here only (no backend in this mode).',
+    'key-needed': 'Not saved: the demo key is needed.',
+    failed: 'Not saved: the server could not be reached.',
+  };
+
+  return (
+    <div className="cx-d">
+      <p className="cx-mono cx-dim cx-d__crumb">
+        {i.incidentId.toUpperCase()} / {i.transformerIds.join(', ')}
+      </p>
+      <h2 className="cx-d__title">{assessment(i, ev)}</h2>
+      <p className="cx-dim">
+        {i.suburb} · {count(i.meterCount)} affected {i.meterCount === 1 ? 'meter' : 'meters'}
+      </p>
+      <p className="cx-d__statement">{statement(i, ev)}</p>
+
+      <dl className="cx-ev">
+        {lines.map(([label, [text, source]]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              {text}
+              <small>{source}</small>
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <section className="cx-block">
+        <h3>Assessment</h3>
+        <ul className="cx-bars">
+          {probs.map(([c, p]) => (
+            <li key={c} className={c === i.cause ? 'is-top' : undefined}>
+              <span>{CAUSE_STYLE[c].label}</span>
+              <span className="cx-bar">
+                <i style={{ width: `${Math.max(1, p * 100)}%` }} />
+              </span>
+              <span className="cx-mono">{Math.round(p * 100)}%</span>
+            </li>
+          ))}
+        </ul>
+        {reason && <p className="cx-dim cx-small">Main reason: {reason}.</p>}
+        <small className="cx-src">4 Pillars engine · {clockWithZone(i.updatedAt)}</small>
+      </section>
+
+      <section className="cx-block">
+        <h3>Recommendation</h3>
+        <p className="cx-d__rec">{actionSentence(i)}</p>
+        <p className="cx-dim cx-small">
+          {review
+            ? `Only ${Math.round(i.confidence * 100)}% sure, below the 60% needed to act alone.`
+            : held
+              ? `Holding. Rechecks at ${clockWithZone(recheckAt(i))}.`
+              : `Expected extra cost ${dollars(choice.cost)}. The next best option (${humanise(choice.runnerUp)}) would cost about ${dollars(choice.runnerUpCost)}.`}
         </p>
-        <div className="tx-row-actions">
+        <div className="cx-actions">
           <button
             type="button"
-            className="tx-btn tx-btn--primary"
-            onClick={() => s.onAct(incident.incidentId)}
-            disabled={p === 'done'}
+            className="cx-btn cx-btn--primary"
+            onClick={props.onAct}
+            disabled={priority === 'done'}
           >
-            {p === 'done' ? s.doneText(incident) : ACTION_TEXT[incident.action].button}
+            {priority === 'done' ? props.doneText : ACTION_TEXT[i.action].button}
           </button>
-          <button
-            type="button"
-            className="tx-btn"
-            onClick={() => s.goTo('room', incident.incidentId)}
-          >
-            Show in control room
+          <button type="button" className="cx-btn" onClick={props.onOpenStory}>
+            How it decided
           </button>
         </div>
-      </div>
+      </section>
 
-      <h2 className="tx-h">What Telstra's network said</h2>
-      <dl className="tx-kv">
-        {telstra.map((e) => (
-          <div key={e.label}>
-            <dt>{FROM_TELSTRA[e.label]}</dt>
-            <dd>{e.detail}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <h2 className="tx-h">How the engine read it</h2>
-      <dl className="tx-kv">
-        {engine.map((e) => (
-          <div key={e.label}>
-            <dt>{e.label}</dt>
-            <dd>{humanise(e.detail)}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <IncidentTimeline
-        incident={incident}
-        refreshKey={`${incident.updatedAt}|${s.doneText(incident)}`}
-      />
-    </section>
-  );
-}
-
-function Context({ s, incident }: { s: Shared; incident: Incident }) {
-  const affected = s.meters.filter((m) => incident.meterIds.includes(m.meterId));
-  const byTransformer = new Map<string, number>();
-  for (const m of affected)
-    byTransformer.set(m.transformerId, (byTransformer.get(m.transformerId) ?? 0) + 1);
-  const onTransformer = new Map<string, number>();
-  for (const m of s.meters)
-    onTransformer.set(m.transformerId, (onTransformer.get(m.transformerId) ?? 0) + 1);
-  const related = s.ranked.filter(
-    (i) =>
-      i !== incident &&
-      (i.suburb === incident.suburb ||
-        i.transformerIds.some((t) => incident.transformerIds.includes(t))),
-  );
-  return (
-    <aside className="tx-panel tx-context" aria-label="Context">
-      <div className="tx-context__map">
-        <MeterMap
-          key={incident.incidentId}
-          meters={s.meters}
-          incidents={s.ranked}
-          selectedId={incident.incidentId}
-          focusId={incident.incidentId}
-          colorOf={(i) => STATE_COLOR[s.priorityOf(i)]}
-        />
-      </div>
-      <div className="tx-context__body">
-        <h2 className="tx-h">Affected</h2>
-        <dl className="tx-kv tx-kv--tight">
-          {[...byTransformer.entries()].map(([t, n]) => (
-            <div key={t}>
-              <dt className="tx-mono">{t}</dt>
-              <dd>
-                {n} of {onTransformer.get(t) ?? n} meters silent
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <p className="tx-meters tx-mono">
-          {affected
-            .slice(0, 12)
-            .map((m) => m.meterId)
-            .join('  ')}
-          {affected.length > 12 && <span className="tx-dim"> and {affected.length - 12} more</span>}
-        </p>
-
-        <h2 className="tx-h">Related</h2>
-        {related.length === 0 ? (
-          <p className="tx-dim tx-small">No other open incidents in {incident.suburb}.</p>
-        ) : (
-          <ul className="tx-related">
-            {related.map((i) => (
-              <li key={i.incidentId}>
-                <button type="button" className="tx-link" onClick={() => s.select(i.incidentId)}>
-                  <Dot state={s.priorityOf(i)} />
-                  <span className="tx-mono">{i.incidentId}</span>{' '}
-                  {CAUSE_STYLE[i.cause].label.toLowerCase()}, {i.meterCount}{' '}
-                  {i.meterCount === 1 ? 'meter' : 'meters'}
-                </button>
-              </li>
+      <section className="cx-block">
+        <h3>Response owner</h3>
+        <div className="cx-actions">
+          <select
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setSaved(null);
+            }}
+            aria-label="Response owner"
+          >
+            {OWNERS.map((o) => (
+              <option key={o}>{o}</option>
             ))}
-          </ul>
-        )}
-      </div>
-    </aside>
-  );
-}
-
-// ---------- small parts ----------
-
-function Dot({ state }: { state: Priority | null }) {
-  return (
-    <span
-      className="tx-dot"
-      style={{ background: state ? STATE_COLOR[state] : '#c9cad2' }}
-      aria-hidden="true"
-    />
-  );
-}
-
-function State({ state }: { state: Priority }) {
-  return (
-    <span className={`tx-state tx-state--${state}`}>
-      <Dot state={state} />
-      {STATE_WORD[state]}
-    </span>
-  );
-}
-
-function Stat({ n, label, state }: { n: number; label: string; state: Priority | null }) {
-  return (
-    <span className="tx-stat">
-      {state && <Dot state={state} />}
-      <b className="tx-mono">{n}</b> {label}
-    </span>
-  );
-}
-
-function SignalTag(props: { name: string; short: string; state: Signal; title: string }) {
-  const word = {
-    normal: 'answered',
-    notable: 'changes the verdict',
-    pending: 'no answer yet',
-    unasked: 'not asked',
-  }[props.state];
-  return (
-    <span className={`tx-sig tx-sig--${props.state}`} title={props.title}>
-      <b>{props.short}</b>
-      <span>
-        {props.name}
-        <small>{word}</small>
-      </span>
-    </span>
+          </select>
+          <button
+            type="button"
+            className="cx-btn"
+            disabled={draft === props.owner}
+            onClick={async () => setSaved(await props.onSaveOwner(draft))}
+          >
+            Save owner
+          </button>
+        </div>
+        <p className="cx-dim cx-small">
+          {saved ? savedText[saved] : 'Saved with the incident, so it shows in its history.'}
+        </p>
+      </section>
+    </div>
   );
 }

@@ -7,7 +7,15 @@
  */
 import L from 'leaflet';
 import { useEffect, useMemo, useRef } from 'react';
-import { Circle, CircleMarker, MapContainer, Marker, TileLayer, useMap } from 'react-leaflet';
+import {
+  Circle,
+  CircleMarker,
+  MapContainer,
+  Marker,
+  ScaleControl,
+  TileLayer,
+  useMap,
+} from 'react-leaflet';
 import { MAP_BOUNDS } from '../data/mockData.ts';
 import type { Incident, Meter } from '../types.ts';
 import { CAUSE_STYLE, ONLINE_COLOR } from '../utils/causes.ts';
@@ -22,6 +30,12 @@ interface Props {
   focusId?: string;
   /** Colour for an incident's area and meters; by default its cause's colour. */
   colorOf?: (incident: Incident) => string;
+  /** Text on an incident's label; by default "Suburb · meters". */
+  labelOf?: (incident: Incident) => string;
+  /** Draw meters that are reporting normally very faintly, so the incidents carry the map. */
+  quietMeters?: boolean;
+  /** Show a metric scale bar. */
+  scale?: boolean;
 }
 
 interface Cluster {
@@ -36,7 +50,8 @@ const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
-export function MeterMap({ meters, incidents, selectedId, onSelect, focusId, colorOf }: Props) {
+export function MeterMap(props: Props) {
+  const { meters, incidents, selectedId, onSelect, focusId, colorOf, labelOf } = props;
   const paint = colorOf ?? ((i: Incident) => CAUSE_STYLE[i.cause].color);
   // useMemo means "only redo this work when meters or incidents change", not on every render.
   const { incidentOf, clusters } = useMemo(
@@ -68,6 +83,7 @@ export function MeterMap({ meters, incidents, selectedId, onSelect, focusId, col
       <TileLayer url={TILES} attribution={ATTRIBUTION} />
       {!isMini && <WheelZoomAfterClick />}
       {!isMini && area && <FitToArea area={area} />}
+      {props.scale && <ScaleControl position="bottomright" imperial={false} />}
 
       {/* Incident areas first, so the meter dots are drawn on top of them. */}
       {clusters.map(({ incident, center, radiusM }) => {
@@ -97,12 +113,12 @@ export function MeterMap({ meters, incidents, selectedId, onSelect, focusId, col
           <CircleMarker
             key={meter.meterId}
             center={[meter.lat, meter.lon]}
-            radius={incident ? 3 : 2}
+            radius={incident ? 3 : props.quietMeters ? 1.5 : 2}
             interactive={false}
             pathOptions={{
               stroke: false,
               fillColor: incident ? paint(incident) : ONLINE_COLOR,
-              fillOpacity: incident ? 0.95 : 0.55,
+              fillOpacity: incident ? 0.95 : props.quietMeters ? 0.18 : 0.55,
             }}
           />
         );
@@ -114,7 +130,11 @@ export function MeterMap({ meters, incidents, selectedId, onSelect, focusId, col
           <Marker
             key={`label-${cluster.incident.incidentId}`}
             position={labelPosition(cluster)}
-            icon={labelIcon(cluster.incident, cluster.incident.incidentId === selectedId)}
+            icon={labelIcon(
+              cluster.incident,
+              cluster.incident.incidentId === selectedId,
+              labelOf?.(cluster.incident),
+            )}
             eventHandlers={{ click: () => onSelect?.(cluster.incident.incidentId) }}
           />
         ))}
@@ -229,8 +249,8 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-function labelIcon(incident: Incident, selected: boolean): L.DivIcon {
-  const text = `${escapeHtml(incident.suburb)} · ${incident.meterCount}`;
+function labelIcon(incident: Incident, selected: boolean, label?: string): L.DivIcon {
+  const text = escapeHtml(label ?? `${incident.suburb} · ${incident.meterCount}`);
   return L.divIcon({
     className: 'map-label-anchor',
     iconSize: [0, 0],

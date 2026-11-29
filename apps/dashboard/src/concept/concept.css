@@ -1,29 +1,19 @@
 /*
- * Concept: Telstra control room + outage desk.
- * Surfaces and colour use follow telstra.com (Able tokens): white + sand, navy ink, blue only
- * for actions and selection, navy pill for the active view. State colour only as a small dot
- * beside a word. Compact type, 1px borders, 6-8px radii, no decorative shadows.
- * Telstra fonts are licensed: used when installed, otherwise bundled IBM Plex stands in.
+ * Concept: control room + outage desk. Calm and editorial: warm white page, sand filter band,
+ * hairlines between panes (no cards, no shadows), navy text, blue only for the active tab,
+ * selection, links and the one action. Telstra palette and type; Telstra fonts when installed.
  */
 
-.tx {
+.cx {
   --ink: #131a35;
-  --ink-2: #131a35; /* Telstra sets nearly all text in Sky 100 */
-  --ink-3: #4a4d55; /* the one grey telstra.com uses, for small print */
+  --dim: #5c5f6e;
   --blue: #0d54ff;
-  --blue-deep: #1a2e61; /* Sky 80 */
-  --blue-wash: rgb(216 240 254 / 0.55); /* Sky 20, light */
-  --blue-wash-2: #d8f0fe; /* Sky 20 */
-  --blue-soft: #6ccbfe;
-  --sand: #fbf8f3; /* telstra.com's on-screen sand */
-  --sand-40: #f5ede2; /* Sand 40 */
-  --white: #ffffff;
-  --field: #f2f2f7;
-  --line: rgb(19 26 53 / 0.08); /* hairline: navy at 8% */
-  --line-2: rgb(19 26 53 / 0.18);
-  --r: 12px;
-  --r-sm: 6px;
-
+  --wash: rgb(13 84 255 / 0.07);
+  --wash-2: rgb(13 84 255 / 0.12);
+  --page: #fdfcfa;
+  --sand: #f5ede2; /* Sand 40 */
+  --line: #e6dfd5;
+  --earth: #f44e1a;
   --text:
     "Telstra Text Variable", "Telstra Text", "IBM Plex Sans Variable", "Helvetica Neue", Helvetica,
     Arial, sans-serif;
@@ -34,676 +24,259 @@
   height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--sand);
+  background: var(--page);
   color: var(--ink);
   font-family: var(--text);
-  font-size: 14px;
-  line-height: 1.4; /* playbook: 120% for print; a little more for small screen text */
+  font-size: 14.5px;
+  line-height: 1.4;
 }
 
-.tx button {
+.cx button,
+.cx select,
+.cx input {
   font: inherit;
   color: inherit;
 }
 
-.tx-mono {
+.cx-mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
-.tx-dim {
-  color: var(--ink-3);
+.cx-dim {
+  color: var(--dim);
 }
 
-.tx-small {
+.cx-small {
   font-size: 13px;
 }
 
-.tx kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border: 1px solid var(--line-2);
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--ink-3);
-  background: var(--white);
+.cx-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
 }
 
-/* ---------- top bar ---------- */
-.tx-bar {
+.cx-empty {
+  padding: 20px;
+  margin: 0;
+  color: var(--dim);
+}
+
+/* ---------- top bar: brand, text tabs with a blue underline ---------- */
+.cx-top {
   display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 10px 24px;
-  background: var(--white);
+  align-items: stretch;
+  gap: 28px;
+  padding: 0 32px;
   border-bottom: 1px solid var(--line);
   flex: none;
 }
 
-.tx-lockup {
+.cx-brand {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-.tx-lockup img {
-  height: 26px;
-}
-
-.tx-lockup__name {
+  padding: 12px 0;
   font-family: var(--display);
-  font-size: 17px;
+  font-size: 19px;
+}
+
+.cx-brand b {
   font-weight: 500;
 }
 
-/* Active view = navy filled pill, like Telstra's "Personal" tab. */
-.tx-switch {
+.cx-brand img {
+  height: 24px;
+}
+
+.cx-tabs {
   display: flex;
-  gap: 4px;
+  gap: 24px;
 }
 
-.tx-switch button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 16px;
+.cx-tabs button {
+  padding: 0;
   border: none;
-  border-radius: 999px;
+  border-bottom: 2px solid transparent;
   background: none;
-  font-weight: 500;
+  color: var(--dim);
   cursor: pointer;
 }
 
-.tx-switch button:hover {
-  background: var(--field);
-}
-
-.tx-switch button.is-on {
-  background: var(--ink);
-  color: var(--white);
-}
-
-.tx-switch button.is-on kbd {
-  background: transparent;
-  border-color: rgb(255 255 255 / 0.4);
-  color: rgb(255 255 255 / 0.8);
-}
-
-/* Search = Telstra's grey pill field. */
-.tx-search {
-  flex: 1;
-  max-width: 420px;
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 14px;
-  height: 36px;
-  border-radius: 999px;
-  background: var(--field);
-  color: var(--ink-2);
-}
-
-.tx-search input {
-  flex: 1;
-  border: none;
-  background: none;
-  font: inherit;
+.cx-tabs button:hover {
   color: var(--ink);
-  outline: none;
 }
 
-.tx-search:focus-within {
-  box-shadow: 0 0 0 2px var(--blue);
+.cx-tabs button.is-on {
+  color: var(--blue);
+  border-bottom-color: var(--blue);
 }
 
-.tx-fresh {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  white-space: nowrap;
+.cx-toplink {
+  margin-left: auto;
+  align-self: center;
+  color: var(--blue);
+  text-decoration: none;
 }
 
-.tx-fresh > span {
+.cx-toplink:hover {
+  text-decoration: underline;
+}
+
+/* ---------- page heading and data provenance ---------- */
+.cx-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  padding: 20px 32px 16px;
+  flex: none;
+}
+
+.cx-head h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.cx-head p {
+  margin: 6px 0 0;
+  color: var(--dim);
+}
+
+.cx-prov {
   display: flex;
   flex-direction: column;
-  line-height: 1.15;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: 13px;
 }
 
-.tx-fresh small {
-  font-weight: 400;
-  font-size: 12px;
-  color: var(--ink-3);
+.cx-prov b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
 }
 
-.tx-fresh i {
-  width: 8px;
-  height: 8px;
+.cx-prov i {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #008a00;
 }
 
-.tx-fresh--down {
-  color: #c93a0e; /* Earth 80, darkened for AA text contrast */
+.cx-prov span {
+  color: var(--dim);
 }
 
-.tx-fresh--down i {
-  background: #f44e1a;
+.cx-prov.is-down b {
+  color: #c93a0e;
 }
 
-/* ---------- shared parts ---------- */
-.tx-panel {
-  background: var(--white);
-  border: none; /* like Telstra's cards: white on sand, no outline */
-  box-shadow:
-    0 1px 2px rgb(19 26 53 / 0.05),
-    0 4px 14px rgb(19 26 53 / 0.05);
-  border-radius: var(--r);
-  min-height: 0;
-  min-width: 0;
+.cx-prov.is-down i {
+  background: var(--earth);
 }
 
-.tx-h {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--blue-deep); /* Sky 80, as the playbook uses for subheads */
-}
-
-.tx-dot {
-  display: inline-block;
+/* ---------- sand filter band ---------- */
+.cx-filter {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 32px;
+  background: var(--sand);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
 }
 
-.tx-dot--meter {
-  background: #c9cad2;
+.cx-search {
+  width: 300px;
+  padding: 9px 12px;
+  border: 1px solid #d6cdc0;
+  border-radius: 4px;
+  background: #fff;
 }
 
-.tx-state {
+.cx-show {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-
-.tx-meta {
-  display: flex;
-  align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
-  margin: 0;
-  font-size: 12px;
-  color: var(--ink-3);
 }
 
-.tx-title {
-  margin: 0;
-  font-family: var(--display);
-  font-size: 20px;
-  font-weight: 500;
+.cx select {
+  padding: 8px 10px;
+  border: 1px solid #d6cdc0;
+  border-radius: 4px;
+  background: #fff;
 }
 
-.tx-title--big {
-  font-size: 24px;
-}
-
-.tx-empty {
-  padding: 20px;
-  margin: 0;
-  color: var(--ink-3);
-}
-
-.tx-link {
-  border: none;
-  background: none;
-  padding: 0;
-  text-align: left;
-  cursor: pointer;
-}
-
-.tx-link:hover {
-  color: var(--blue);
-}
-
-.tx-row-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-/* Telstra buttons: pills. Blue filled = the one action; outlined blue = secondary. */
-.tx .tx-btn {
-  padding: 8px 18px;
-  border: 1.5px solid var(--blue);
-  border-radius: 999px;
-  background: var(--white);
-  color: var(--blue);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.tx .tx-btn:hover {
-  background: var(--blue-wash);
-}
-
-.tx .tx-btn--primary {
-  background: var(--blue);
-  color: var(--white);
-}
-
-.tx .tx-btn--primary:hover {
-  background: #0040d6;
-}
-
-.tx-btn:focus-visible,
-.tx-switch button:focus-visible,
-.tx-q:focus-visible,
-.tx-area:focus-visible,
-.tx-filters button:focus-visible {
+.cx-search:focus-visible,
+.cx select:focus-visible,
+.cx button:focus-visible,
+.cx a:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
 
-.tx .tx-btn:disabled {
-  border-color: var(--line-2);
-  background: var(--field);
-  color: var(--ink-3);
-  cursor: default;
+.cx-sum {
+  margin: 0 0 0 auto;
+  color: var(--dim);
 }
 
-.tx-kv {
-  margin: 0;
-  display: grid;
-  gap: 6px;
+.cx-sum b {
+  color: var(--ink);
+  font-weight: 600;
 }
 
-.tx-kv div {
-  display: grid;
-  grid-template-columns: 160px 1fr;
-  gap: 12px;
-}
-
-.tx-kv dt {
-  color: var(--ink-3);
-}
-
-.tx-kv dd {
-  margin: 0;
-}
-
-.tx-kv--tight div {
-  grid-template-columns: 64px 1fr;
-}
-
-/* Telstra signals: one tag per API, word + state (never colour alone). */
-.tx-sigs {
-  display: grid;
-  gap: 6px;
-}
-
-.tx-sig {
+/* ---------- shared pane title ---------- */
+.cx-pane {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 15px;
+  font-weight: 500;
+  border-bottom: 1px solid var(--line);
 }
 
-.tx-sig b {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 22px;
-  border-radius: 4px;
-  font-size: 11px;
-  color: var(--blue-deep);
-  box-shadow: inset 0 0 0 1px var(--blue-soft);
-}
-
-.tx-sig span {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.2;
+.cx-pane .cx-dim {
   font-size: 13px;
-}
-
-.tx-sig small {
-  color: var(--ink-3);
-  font-size: 12px;
-}
-
-.tx-sig--notable {
-  border-color: rgb(13 84 255 / 0.35);
-  background: var(--blue-wash);
-}
-
-.tx-sig--notable b {
-  background: var(--blue);
-  color: var(--white);
-  box-shadow: none;
-}
-
-.tx-sig--pending b {
-  color: var(--ink-3);
-  box-shadow: none;
-  outline: 1px dashed var(--line-2);
-}
-
-.tx-sig--unasked {
-  opacity: 0.55;
-}
-
-.tx-sig--unasked b {
-  color: var(--ink-3);
-  box-shadow: none;
-}
-
-.tx-hint {
-  margin: 0;
-  padding: 10px 16px;
-  border-top: 1px solid var(--line);
-  font-size: 12px;
-  color: var(--ink-3);
-}
-
-/* Timeline from the incident page: flatten into the panel. */
-.tx .timeline {
-  padding: 14px 0 0;
-  border: none;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  background: none;
-}
-
-.tx .timeline__row--telstra .timeline__who {
-  color: var(--blue);
-}
-
-/* ---------- control room ---------- */
-.tx-room {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 12px 16px 16px;
-  gap: 12px;
-}
-
-.tx-strip {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  flex-wrap: wrap;
-  padding: 2px 4px;
-  font-size: 14px;
-}
-
-.tx-stat {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.tx-stat b,
-.tx-strip b {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.tx-strip__rule {
-  width: 1px;
-  height: 18px;
-  background: var(--line-2);
-}
-
-.tx-room__grid {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) 340px;
-  grid-template-rows: minmax(0, 1fr) 190px;
-  grid-template-areas:
-    "areas map inspect"
-    "areas feed inspect";
-  gap: 12px;
-}
-
-.tx-areas {
-  grid-area: areas;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.tx-areas .tx-h {
-  padding: 12px 14px 8px;
-}
-
-.tx-areas ul {
-  list-style: none;
-  margin: 0;
-  padding: 0 6px 6px;
-  overflow-y: auto;
-}
-
-.tx-area {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 8px;
-  padding: 8px;
-  border: none;
-  border-radius: var(--r-sm);
-  background: none;
-  text-align: left;
-  cursor: pointer;
-}
-
-.tx-area:hover:not(:disabled) {
-  background: var(--blue-wash);
-}
-
-.tx-area:disabled {
-  cursor: default;
-}
-
-.tx-area.is-on {
-  background: var(--blue-wash-2);
-}
-
-.tx-area__name {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-}
-
-.tx-area .tx-mono {
-  font-size: 12px;
-}
-
-.tx-area__bar {
-  grid-column: 1 / -1;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--field);
-  overflow: hidden;
-}
-
-.tx-area__bar span {
-  display: block;
-  height: 100%;
-}
-
-.tx-canvas {
-  grid-area: map;
-  position: relative;
-  overflow: hidden;
-}
-
-.tx-canvas .meter-map .leaflet-tile-pane,
-.tx-context__map .meter-map .leaflet-tile-pane {
-  filter: grayscale(1) contrast(0.8) brightness(1.05);
-  opacity: 0.62;
-}
-
-.tx-maplegend {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  z-index: 800;
-  display: flex;
-  gap: 14px;
-  margin: 0;
-  padding: 6px 10px;
-  list-style: none;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: rgb(255 255 255 / 0.94);
-  font-size: 12px;
-}
-
-.tx-maplegend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.tx-inspect {
-  grid-area: inspect;
-  overflow-y: auto;
-}
-
-.tx-inspect__body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-}
-
-.tx-cause-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin: 0;
-  font-weight: 600;
-}
-
-.tx-cause-line .tx-dim {
   font-weight: 400;
 }
 
-.tx-rec {
-  margin: 0;
-  font-family: var(--display);
-  font-size: 17px;
-  font-weight: 500;
-  line-height: 1.3;
-}
-
-.tx-feed {
-  grid-area: feed;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.tx-feed .tx-h {
-  padding: 10px 14px 6px;
-}
-
-.tx-feed__list {
-  list-style: none;
-  margin: 0;
-  padding: 0 14px 8px;
-  overflow-y: auto;
-  font-size: 13px;
-}
-
-.tx-feed__list li {
-  display: grid;
-  grid-template-columns: 64px 10px 1fr;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 0;
-}
-
-/* ---------- outage desk ---------- */
-.tx-desk {
+/* ---------- control room: queue | map + log | detail ---------- */
+.cx-room {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr) 320px;
-  gap: 12px;
-  padding: 12px 16px 16px;
+  grid-template-columns: 270px minmax(0, 1fr) 360px;
 }
 
-.tx-queue {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+.cx-queue {
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
 }
 
-.tx-queue__head {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 12px 10px;
-  border-bottom: 1px solid var(--line);
-}
-
-.tx-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  border: none;
-}
-
-.tx-filters button {
-  padding: 4px 10px;
-  border: 1px solid var(--line-2);
-  border-radius: 999px;
-  background: var(--white);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.tx-filters button.is-on {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--white);
-}
-
-.tx-queue ol {
+.cx-queue ol {
   list-style: none;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
-  flex: 1;
 }
 
-.tx-q {
+.cx-q {
   position: relative;
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px 10px 14px;
+  gap: 4px;
+  padding: 14px 16px;
   border: none;
   border-bottom: 1px solid var(--line);
   background: none;
@@ -711,15 +284,15 @@
   cursor: pointer;
 }
 
-.tx-q:hover {
-  background: var(--blue-wash);
+.cx-q:hover {
+  background: var(--wash);
 }
 
-.tx-q.is-on {
-  background: var(--blue-wash-2);
+.cx-q.is-on {
+  background: var(--wash-2);
 }
 
-.tx-q.is-on::before {
+.cx-q.is-on::before {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
@@ -727,161 +300,364 @@
   background: var(--blue);
 }
 
-.tx-q.is-done {
-  color: var(--ink-3);
-}
-
-.tx-q__top {
+.cx-q__row {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-}
-
-.tx-q__title {
-  font-weight: 700;
-  font-size: 15px;
-}
-
-.tx-q__line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 13px;
 }
 
-.tx-investigate {
+.cx-q__title {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.cx-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.cx-status i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--earth);
+}
+
+.cx-status--act {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.cx-centre {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.cx-mapwrap {
+  flex: 1.15;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.cx-map {
+  position: relative;
+  flex: 1;
+  min-height: 200px;
+}
+
+.cx-map .meter-map .leaflet-tile-pane {
+  filter: grayscale(1) contrast(0.7) brightness(1.08);
+  opacity: 0.55;
+}
+
+.cx-caption {
+  margin: 0;
+  padding: 8px 16px;
+  font-size: 12px;
+  color: var(--dim);
+  border-top: 1px solid var(--line);
+}
+
+.cx-log {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cx-log__scroll {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 18px 22px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
 }
 
-.tx-investigate__head {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.cx-more {
+  align-self: flex-start;
+  margin: 8px 16px 10px;
 }
 
-.tx-decide {
+/* ---------- tables (event log, outage desk) ---------- */
+.cx-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cx-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 9px 14px;
+  background: var(--sand);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dim);
+  text-align: left;
+}
+
+.cx-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.cx-table tr.is-on td {
+  background: var(--wash);
+}
+
+.cx-table td small {
+  display: block;
+  margin-top: 2px;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.cx-table--log td {
+  padding: 8px 14px;
+  font-size: 13.5px;
+}
+
+.cx-num {
+  text-align: right;
+}
+
+.cx-assess {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cx-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--blue);
+  font-family: var(--font-mono);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.cx-more.cx-link {
+  font-family: inherit;
+}
+
+/* ---------- detail: evidence by question ---------- */
+.cx-detail {
+  border-left: 1px solid var(--line);
+  overflow-y: auto;
+}
+
+.cx-d {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 18px 20px;
-  border-radius: var(--r);
-  background: var(--blue); /* Sky 60 block: the one bold Telstra moment on the screen */
-  color: var(--white);
+  padding: 16px 18px 24px;
 }
 
-.tx-decide .tx-label,
-.tx-decide .tx-dim {
-  color: rgb(255 255 255 / 0.82);
-}
-
-/* On blue: white pill with navy text (primary), white outline (secondary), as on telstra.com. */
-.tx .tx-decide .tx-btn {
-  border-color: var(--white);
-  background: transparent;
-  color: var(--white);
-}
-
-.tx .tx-decide .tx-btn:hover {
-  background: rgb(255 255 255 / 0.12);
-}
-
-.tx .tx-decide .tx-btn--primary {
-  background: var(--white);
-  color: var(--ink);
-}
-
-.tx .tx-decide .tx-btn--primary:hover {
-  background: #e8eeff;
-}
-
-.tx .tx-decide .tx-btn:disabled {
-  background: rgb(255 255 255 / 0.2);
-  border-color: transparent;
-  color: rgb(255 255 255 / 0.8);
-}
-
-.tx-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-3);
-}
-
-.tx-decide__what {
+.cx-d p {
   margin: 0;
+}
+
+.cx-d__crumb {
+  font-size: 12.5px;
+}
+
+.cx-d__title {
+  margin: 2px 0 0;
   font-family: var(--display);
-  font-size: 20px;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.cx-d p.cx-d__statement {
+  margin-top: 8px;
+}
+
+.cx-ev {
+  margin: 10px 0 0;
+}
+
+.cx-ev div {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.cx-ev dt {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+.cx-ev dd {
+  margin: 0;
+}
+
+.cx-ev small,
+.cx-src {
+  display: block;
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--dim);
+}
+
+.cx-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 0 0;
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.cx-block h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cx-bars {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.cx-bars li {
+  display: grid;
+  grid-template-columns: 86px 1fr 40px;
+  align-items: center;
+  gap: 10px;
+  color: var(--dim);
+}
+
+.cx-bars li.is-top {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.cx-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: #efe9e0;
+  overflow: hidden;
+}
+
+.cx-bar i {
+  display: block;
+  height: 100%;
+  background: #b9b0a3;
+}
+
+.cx-bars li.is-top .cx-bar i {
+  background: var(--ink);
+}
+
+.cx-bars .cx-mono {
+  text-align: right;
+}
+
+.cx-d__rec {
+  font-family: var(--display);
+  font-size: 18px;
   font-weight: 500;
   line-height: 1.25;
 }
 
-.tx-decide .tx-dim {
-  margin: 0 0 6px;
+.cx-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 4px;
 }
 
-.tx-context {
-  display: flex;
-  flex-direction: column;
+/* Buttons: Telstra pills. Blue filled = the one action; outlined = secondary. */
+.cx .cx-btn {
+  padding: 8px 18px;
+  border: 1.5px solid var(--blue);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--blue);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cx .cx-btn:hover {
+  background: var(--wash);
+}
+
+.cx .cx-btn--primary {
+  background: var(--blue);
+  color: #fff;
+}
+
+.cx .cx-btn--primary:hover {
+  background: #0040d6;
+}
+
+.cx .cx-btn:disabled {
+  border-color: var(--line);
+  background: #f4f1ec;
+  color: var(--dim);
+  cursor: default;
+}
+
+/* ---------- outage desk ---------- */
+.cx-deskwrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 32px 32px;
+}
+
+.cx-deskwrap .cx-table td {
+  padding: 14px;
+}
+
+.cx-storywrap {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
 }
 
-.tx-context__map {
-  position: relative;
-  height: 200px;
-  flex: none;
-  border-bottom: 1px solid var(--line);
-  border-radius: var(--r) var(--r) 0 0;
-  overflow: hidden;
-}
-
-.tx-context__body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px 16px;
-}
-
-.tx-meters {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.6;
-  word-spacing: 4px;
-}
-
-.tx-related {
-  list-style: none;
-  margin: 0;
+.cx-back {
+  margin: 14px 32px 0;
   padding: 0;
-  display: grid;
-  gap: 6px;
+  border: none;
+  background: none;
+  color: var(--blue);
+  cursor: pointer;
 }
 
-.tx-related .tx-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.cx-back:hover {
+  text-decoration: underline;
 }
 
-/* ---------- laptops ---------- */
+/* The story keeps its own look; inside the desk it doesn't need a full screen. */
+.st.cx-embed {
+  min-height: 0;
+  background: transparent;
+}
+
 @media (max-width: 1440px) {
-  .tx-room__grid {
-    grid-template-columns: 190px minmax(0, 1fr) 300px;
-    grid-template-rows: minmax(0, 1fr) 160px;
+  .cx-room {
+    grid-template-columns: 240px minmax(0, 1fr) 320px;
   }
 
-  .tx-desk {
-    grid-template-columns: 260px minmax(0, 1fr) 280px;
+  .cx-search {
+    width: 240px;
   }
-
-  .tx-search {
-    max-width: 300px;
-  }
-}
-
-/* Nothing open: the investigation takes the context column too, instead of leaving it blank. */
-.tx-investigate--empty {
-  grid-column: 2 / -1;
 }

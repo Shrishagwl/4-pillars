@@ -68,7 +68,8 @@ export async function wasActedOn(
   incidentId: string,
 ): Promise<{ done: boolean; override?: string }> {
   const history = await fetchHistory(incidentId);
-  const last = history?.actions.at(-1);
+  // Only what was done about the incident counts; assigning an owner (ASSIGN) isn't acting on it.
+  const last = history?.actions.filter((a) => a.action !== 'ASSIGN').at(-1);
   if (!last || last.action === UNDO) return { done: false };
   return last.action === OVERRIDE
     ? { done: true, override: last.note ?? undefined }

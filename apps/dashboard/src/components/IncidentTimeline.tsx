@@ -93,9 +93,11 @@ function toRows(incident: Incident, history: History): Row[] {
     const text =
       a.action === UNDO
         ? 'Undid the last action'
-        : a.action === OVERRIDE
-          ? `Overrode the engine: ${(ACTION_TEXT[a.note as Action]?.done ?? a.note ?? '').toLowerCase()}`
-          : (ACTION_TEXT[a.action as Action]?.done ?? a.action);
+        : a.action === 'ASSIGN'
+          ? `Assigned to ${a.note ?? 'nobody'}`
+          : a.action === OVERRIDE
+            ? `Overrode the engine: ${(ACTION_TEXT[a.note as Action]?.done ?? a.note ?? '').toLowerCase()}`
+            : (ACTION_TEXT[a.action as Action]?.done ?? a.action);
     rows.push({ at: a.at, who: 'Operator', text });
   }
   if (history.closedAt) {
