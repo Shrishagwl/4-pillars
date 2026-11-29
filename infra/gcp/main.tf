@@ -5,6 +5,7 @@ locals {
     engine-database-url   = "engine"
     telstra-client-id     = "telstra-gateway"
     telstra-client-secret = "telstra-gateway"
+    telstra-access-token  = "telstra-gateway" # pasted sandbox token, mounted as a file
     ingest-admin-key      = "ingest-api" # also readable by twin, see below
   }
   invocations = {

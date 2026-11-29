@@ -13,6 +13,8 @@ export interface BuildOptions {
   /** Tests pass a fake fetch and a clock. */
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
+  /** Reads the pasted-token file (sandbox mode). */
+  readText?: (path: string) => Promise<string>;
   now?: () => number;
 }
 
@@ -24,7 +26,7 @@ export async function buildApp(config: Config, opts: BuildOptions = {}) {
   }).withTypeProvider<TypeBoxTypeProvider>();
 
   await app.register(healthRoutes, { service: config.serviceName, version: config.version });
-  const client = new TelstraClient(config, app.log, opts.fetch, opts.sleep);
+  const client = new TelstraClient(config, app.log, opts.fetch, opts.sleep, opts.readText);
   await app.register(telstraRoutes, { config, client, now: opts.now });
 
   return app;

@@ -572,3 +572,25 @@ Then set these GitHub variables and re-run CI on main to deploy:
 | `GCP_ENABLED_SECRETS` | `ingest-database-url,engine-database-url,ingest-admin-key` (add the Telstra ones once they have versions, #36) |
 
 Each service creates its own schema and tables on start (the migrations from #14).
+
+### Telstra sandbox (#36)
+
+`GCP_TELSTRA_MODE` is `fake` (default), `sandbox` or `real`. The hackathon only has sandbox
+access (see [telstra-apis.md](telstra-apis.md#sandbox-what-the-hackathon-uses)).
+
+With a pasted token (works today):
+
+1. TDev -> Sandbox -> pick an API and the `4-pillars` key -> Generate Token -> copy it.
+2. `printf '%s' '<token>' | gcloud secrets versions add four-pillars-telstra-access-token --data-file=-`
+3. Add `telstra-access-token` to `GCP_ENABLED_SECRETS`, set `GCP_TELSTRA_MODE=sandbox`, deploy.
+
+The token is mounted as a file of the latest secret version, so step 2 alone swaps in a new
+token (it lasts an hour) without a redeploy. It is the only secret not pinned to
+`GCP_SECRET_VERSION`.
+
+Once Telstra gives us the sandbox token URL, set `GCP_TELSTRA_AUTH_URL` to it (with
+`telstra-client-id` and `telstra-client-secret` enabled). The gateway then gets and refreshes
+tokens itself and the pasted token isn't used.
+
+The live demo stays on `fake`: the sandbox only answers for its example suburbs, so it can't
+follow the twin's scenarios.

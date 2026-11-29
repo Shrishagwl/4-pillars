@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Config } from '../config.js';
 import { authHeaders } from './google-id-token.js';
@@ -21,6 +22,10 @@ export interface TelstraResponse {
 
 type Fetch = typeof fetch;
 type Sleep = (ms: number) => Promise<void>;
+type ReadText = (path: string) => Promise<string>;
+
+/** How long a pasted token is reused before the file is read again. */
+const STATIC_TOKEN_RECHECK_MS = 30_000;
 
 const RETRY_STATUSES = new Set([429, 500, 502, 503, 504]);
 
@@ -37,6 +42,7 @@ export class TelstraClient {
     private readonly log: FastifyBaseLogger,
     private readonly fetchImpl: Fetch = fetch,
     private readonly sleep: Sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+    private readonly readText: ReadText = (path) => readFile(path, 'utf8'),
   ) {}
 
   async call(opts: CallOptions): Promise<TelstraResponse> {
@@ -100,6 +106,7 @@ export class TelstraClient {
   }
 
   private async accessToken(): Promise<string> {
+    if (this.config.tokenSource === 'static') return this.staticToken();
     // Refresh a minute early so a token never expires halfway through a call.
     if (this.token && this.token.expiresAt - 60_000 > Date.now()) return this.token.value;
     const res = await this.fetchImpl(this.config.authUrl, {
@@ -123,6 +130,21 @@ export class TelstraClient {
       expiresAt: Date.now() + (body.expires_in ?? 300) * 1000,
     };
     return this.token.value;
+  }
+
+  /**
+   * A token pasted from the TDev Sandbox page. On Cloud Run the file is a Secret Manager mount
+   * of the latest version, so pasting a new version is picked up within 30 s (or straight away
+   * after a 401, which clears the cached value).
+   */
+  private async staticToken(): Promise<string> {
+    if (this.token && this.token.expiresAt > Date.now()) return this.token.value;
+    const value = this.config.staticTokenFile
+      ? (await this.readText(this.config.staticTokenFile)).trim()
+      : this.config.staticToken.trim();
+    if (!value) throw new Error('the pasted Telstra token is empty');
+    this.token = { value, expiresAt: Date.now() + STATIC_TOKEN_RECHECK_MS };
+    return value;
   }
 
   private logCall(

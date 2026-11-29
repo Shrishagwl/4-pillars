@@ -1,7 +1,8 @@
 # telstra-gateway (TypeScript, Fastify) · port 8082
 
 The only service that talks to Telstra. Everything else (mainly the engine) calls this instead.
-Points at telstra-fake by default; the real sandbox is a config change (#36).
+Points at telstra-fake by default. `TELSTRA_MODE=sandbox` uses Telstra's sandbox (what the
+hackathon has) and `TELSTRA_MODE=real` production (#36).
 
 What it does on every Telstra call:
 
@@ -26,10 +27,12 @@ What it does on every Telstra call:
 
 | Env var | Default |
 |---|---|
+| `TELSTRA_MODE` | `fake`. `sandbox`: all APIs under `.../telstradev/v1/sandbox`. `real`: production |
 | `TELSTRA_BASE_URL` | `http://localhost:8083` (telstra-fake). Real: `https://prod.okapi.ogw.evolve.okapi.telstra.com/mobility/products-api` |
 | `TELSTRA_LOCATION_BASE_URL` | same as the base. Real sandbox: `.../telstradev/v1/sandbox` |
 | `TELSTRA_AUTH_URL` | Telstra's token path on the base URL's host |
 | `TELSTRA_CLIENT_ID`, `TELSTRA_CLIENT_SECRET` | `local` (the fake takes anything). Real ones come from Secret Manager |
+| `TELSTRA_ACCESS_TOKEN`, `TELSTRA_ACCESS_TOKEN_FILE` | Sandbox without `TELSTRA_AUTH_URL`: a token pasted from the TDev Sandbox page. The file is re-read every 30 s and after a 401 |
 | `TELSTRA_LOC_VERSION` | `v0` (the OpenAPI file; the Getting Started page says `v1`) |
 | `OUTAGE_CACHE_MS`, `TELSTRA_TIMEOUT_MS`, `TELSTRA_MAX_ATTEMPTS` | 60000, 5000, 3 |
 
