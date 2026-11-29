@@ -149,7 +149,8 @@ class EngineStore:
     def latest_verdicts(self, include_closed_since: datetime | None = None) -> list[dict]:
         """The newest verdict of every open incident (and of incidents closed since a time),
         joined with the incident row: what the dashboard shows. `firstVerdictAt` is when the
-        engine gave its first verdict, so first-quiet -> first-verdict doesn't grow later."""
+        engine gave its first verdict, so first-quiet -> first-verdict doesn't grow later;
+        `firstActionAt` is its first verdict that wasn't "hold and recheck" (None until then)."""
         rows = self._conn.execute(
             """SELECT DISTINCT ON (i.incident_id)
                    i.incident_id, i.opened_at, i.updated_at, i.closed_at, i.meter_ids,
@@ -157,6 +158,9 @@ class EngineStore:
                    v.probabilities, v.action, v.evidence, v.summary, v.notice, v.created_at,
                    (SELECT min(f.created_at) FROM engine.verdicts f
                      WHERE f.incident_id = i.incident_id) AS first_verdict_at,
+                   (SELECT min(a.created_at) FROM engine.verdicts a
+                     WHERE a.incident_id = i.incident_id
+                       AND a.action <> 'HOLD_AND_RECHECK') AS first_action_at,
                    i.close_reason
                FROM engine.incidents i JOIN engine.verdicts v USING (incident_id)
                WHERE i.closed_at IS NULL OR i.closed_at >= %s
@@ -167,12 +171,15 @@ class EngineStore:
             "incidentId", "openedAt", "incidentUpdatedAt", "closedAt", "meterIds",
             "transformerIds", "suburbs", "meterCount", "cause", "confidence", "probabilities",
             "action", "evidence", "summary", "notice", "updatedAt", "firstVerdictAt",
-            "closeReason",
+            "firstActionAt", "closeReason",
         ]  # fmt: skip
         out = []
         for r in rows:
             item = dict(zip(keys, r, strict=True))
-            for k in ("openedAt", "incidentUpdatedAt", "closedAt", "updatedAt", "firstVerdictAt"):
+            for k in (
+                "openedAt", "incidentUpdatedAt", "closedAt", "updatedAt", "firstVerdictAt",
+                "firstActionAt",
+            ):  # fmt: skip
                 item[k] = item[k].isoformat() if item[k] else None
             if isinstance(item["probabilities"], str):
                 item["probabilities"] = json.loads(item["probabilities"])

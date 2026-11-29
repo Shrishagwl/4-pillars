@@ -144,6 +144,9 @@ def create_app(settings: Settings | None = None, sink: EventSink | None = None) 
                     **v.model_dump(mode="json"),
                     "openedAt": cluster.members[0].silent_at.isoformat(),
                     "firstVerdictAt": incident.opened_at.isoformat(),  # first assessed
+                    "firstActionAt": first.isoformat()
+                    if (first := incident.first_action_at)
+                    else None,
                     "closedAt": None,
                     "meterIds": sorted(incident.meter_ids),
                     "transformerIds": sorted(cluster.transformer_ids),
