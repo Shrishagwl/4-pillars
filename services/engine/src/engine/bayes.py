@@ -67,15 +67,23 @@ def _duration(c: Clues) -> str:
     return _bucket(c.spread_seconds, (30, 120), ("<30 s", "30 s-2 min", "2 min+"))
 
 
+# "Not checked" means the engine didn't ask (the gateway was down, or Location Verification is
+# only asked for groups of 3 meters or fewer). It says nothing about the cause, so it is scored as
+# missing: left out, with the asked buckets compared only among runs where it was asked. Scoring
+# it as a value leaked group size ("location not checked" = 4+ meters = looks like a network
+# outage) and made confidence jump whenever an answer went missing.
+MISSING = "not checked"
+
+
 def _outage(c: Clues) -> str:
     if c.outage_share is None:
-        return "not checked"
+        return MISSING
     return _bucket(c.outage_share, (0.01, 0.5), ("not listed", "partly listed", "listed"))
 
 
 def _location(c: Clues) -> str:
     if c.location_mismatch_share is None:
-        return "not checked"
+        return MISSING
     return "moved" if c.location_mismatch_share >= 0.5 else "in place"
 
 
@@ -148,13 +156,20 @@ class NaiveBayes:
     def _log_likelihood(self, cause: Cause, feature: str, bucket: str) -> float:
         """log P(bucket | cause), smoothed."""
         buckets = FEATURES[feature][1]
-        seen = self.bucket_counts[cause][feature].get(bucket, 0)
-        return math.log(
-            (seen + self.alpha) / (self.cause_counts[cause] + self.alpha * len(buckets))
-        )
+        counts = self.bucket_counts[cause][feature]
+        seen = counts.get(bucket, 0)
+        total, k = self.cause_counts[cause], len(buckets)
+        if MISSING in buckets:
+            # P(bucket | cause, the clue was asked): drop the runs where it wasn't.
+            total -= counts.get(MISSING, 0)
+            k -= 1
+        return math.log((seen + self.alpha) / (total + self.alpha * k))
+
+    def _observed(self, clues: Clues) -> dict[str, str]:
+        return {n: b for n, b in featurise(clues, self.dropped).items() if b != MISSING}
 
     def probabilities(self, clues: Clues) -> dict[Cause, float]:
-        features = featurise(clues, self.dropped)
+        features = self._observed(clues)
         log_scores = {
             cause: self._log_prior(cause)
             + sum(self._log_likelihood(cause, name, bucket) for name, bucket in features.items())
@@ -200,7 +215,7 @@ class NaiveBayes:
         cause, runner_up = ranked[0], ranked[1]
 
         # The clues that pushed hardest towards this cause and away from the runner-up.
-        features = featurise(clues, self.dropped)
+        features = self._observed(clues)
         pull = {
             name: self._log_likelihood(cause, name, bucket)
             - self._log_likelihood(runner_up, name, bucket)

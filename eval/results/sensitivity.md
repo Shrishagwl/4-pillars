@@ -22,13 +22,13 @@
 | detection_delay_s | 30 | engine-v3 | 98% | 0.98 | 0.14 | $85 | 54.80 | 0.06 |
 | detection_delay_s | 30 | B0 | 25% | 0.10 | 4.17 | $3,302 | 0 | 1.50 |
 | detection_delay_s | 90 | engine-v1 | 78% | 0.76 | 0 | $117 | 46.52 | 0.42 |
-| detection_delay_s | 90 | engine-v3 | 99% | 0.99 | 0.11 | $69 | 52.16 | 0.04 |
+| detection_delay_s | 90 | engine-v3 | 98% | 0.98 | 0.12 | $77 | 52.16 | 0.06 |
 | detection_delay_s | 90 | B0 | 25% | 0.10 | 3.99 | $3,180 | 0 | 1.50 |
 | detection_delay_s | 180 | engine-v1 | 78% | 0.76 | 0 | $117 | 43.90 | 0.42 |
 | detection_delay_s | 180 | engine-v3 | 98% | 0.98 | 0.11 | $69 | 48.90 | 0.06 |
 | detection_delay_s | 180 | B0 | 25% | 0.10 | 3.77 | $3,042 | 0 | 1.50 |
 | detection_delay_s | 360 | engine-v1 | 76% | 0.75 | 0 | $117 | 39.79 | 0.42 |
-| detection_delay_s | 360 | engine-v3 | 99% | 0.99 | 0.09 | $53 | 43.21 | 0.04 |
+| detection_delay_s | 360 | engine-v3 | 98% | 0.98 | 0.10 | $61 | 43.21 | 0.06 |
 | detection_delay_s | 360 | B0 | 25% | 0.10 | 3.35 | $2,765 | 0 | 1.50 |
 | detection_delay_s | 600 | engine-v1 | 78% | 0.76 | 0 | $113 | 33.25 | 0.38 |
 | detection_delay_s | 600 | engine-v3 | 98% | 0.98 | 0.05 | $29 | 37.45 | 0.06 |
@@ -58,8 +58,8 @@
 | blips_per_hour | 4 | engine-v3 | 98% | 0.98 | 0.11 | $69 | 48.90 | 0.06 |
 | blips_per_hour | 4 | B0 | 25% | 0.10 | 3.77 | $3,042 | 0 | 1.50 |
 | blips_per_hour | 15 | engine-v1 | 74% | 0.74 | 0 | $112 | 83.36 | 0.44 |
-| blips_per_hour | 15 | engine-v3 | 99% | 0.99 | 0.41 | $265 | 75.67 | 0.04 |
+| blips_per_hour | 15 | engine-v3 | 96% | 0.96 | 0.44 | $281 | 75.67 | 0.07 |
 | blips_per_hour | 15 | B0 | 25% | 0.10 | 6.01 | $4,495 | 0 | 1.50 |
 | blips_per_hour | 60 | engine-v1 | 32% | 0.36 | 0 | $541 | 146.25 | 0.74 |
-| blips_per_hour | 60 | engine-v3 | 72% | 0.80 | 1.40 | $981 | 131.40 | 0.30 |
+| blips_per_hour | 60 | engine-v3 | 72% | 0.80 | 1.65 | $1,143 | 131.40 | 0.30 |
 | blips_per_hour | 60 | B0 | 25% | 0.10 | 12.36 | $8,621 | 0 | 1.50 |

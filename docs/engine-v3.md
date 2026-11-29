@@ -34,7 +34,7 @@ same rate as noticing a moved SIM; no public figure exists.)
 less than 15 minutes ago keeps its verdict but gets `HOLD_AND_RECHECK` instead of a visit,
 unless Location Verification already says the SIM moved. If the meter comes back it drops out;
 if not, the visit goes ahead at 15 minutes. The hold time was picked on training seeds
-2000-2099 (v2's model plus change 1):
+2000-2099 (v2's model plus change 1, at the time it was chosen; not re-run since):
 
 | Hold | Accuracy | Cost per run | Wasted visits per run |
 |---|---|---|---|
@@ -70,9 +70,9 @@ holds after the last gasps age out of the 15-minute window. This came from the s
 **5. Calibration.** The model has a temperature that softens its probabilities, fitted on the
 calibration seeds to minimise the Brier score. It came out at 1.0, i.e. the counts were already
 calibrated on the snapshots the model is scored on. Over every 30-second snapshot of the
-development runs, "about 78% sure" was right 83% of the time and "over 90%" was right 100% of
-the time. Final verdicts are a little under-confident in one place: the "about 75%" group (lone
-meters, where meter fault and an undetected tamper look alike) was right 96% of the time,
+held-out runs, "about 78% sure" was right 94% of the time and "over 90%" was right 100% of
+the time. Final verdicts are a little under-confident in one place: the "about 78%" group (lone
+meters, where meter fault and an undetected tamper look alike) was right 94% of the time,
 because the model doesn't know how long the meter has been dark. We report this rather than
 tune it away.
 
