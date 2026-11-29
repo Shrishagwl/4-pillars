@@ -135,6 +135,11 @@ now sits on real suburbs (#26) and uses calibrated settings (#23).
   tamper: the cases ran back to back and the tamper landed on a meter the earlier network
   outage had already taken offline, so the engine rightly kept calling it NETWORK. Each case
   now gets its own part of the map.
+- **Live on Cloud Run** (`results/live_vs_library_cloud.md`): the same four cases on the
+  deployed services (twin -> telstra-fake -> ingest-api -> Pub/Sub -> engine, Cloud SQL), run
+  with `gcloud run services proxy` for the private twin and engine:
+  `pillars-eval live --twin http://localhost:18085 --engine http://localhost:18084`. Same
+  verdict as the library for all four, and no error logs.
 
 ## Read the numbers with these limits in mind
 

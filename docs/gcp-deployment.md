@@ -136,6 +136,12 @@ from Git and Docker build contexts along with the local variables and saved plan
 Preserve this state file for future Terraform operations; do not initialize a fresh
 state against the same resources. A shared GCS backend has not been provisioned.
 
+Update 29 Nov 2026: the original local state wasn't available, so the state was rebuilt in the
+project owner's Cloud Shell (`~/4-pillars/infra/gcp/terraform.tfstate`) by importing the 18
+existing resources (image repo, service accounts, Cloud Run services, secrets, WIF pool and
+provider) and then applying #81 (53 added, 6 changed, 0 destroyed). Use that copy for any
+later Terraform run until it moves to a GCS backend.
+
 At the end of initial provisioning the services ran Google's hello bootstrap
 image, secret containers had no versions, and application deployment and GitHub
 configuration were still pending. Retrieve the exact
@@ -550,6 +556,11 @@ gcloud secrets versions add four-pillars-ingest-database-url --data-file=-
 gcloud secrets versions add four-pillars-engine-database-url --data-file=-
 gcloud secrets versions add four-pillars-ingest-admin-key --data-file=-
 ```
+
+On Windows (Git Bash), `openssl rand` prints CRLF, so strip both characters
+(`openssl rand -hex 32 | tr -d '\r\n'`) or the secret ends in `\r` and the twin fails with
+"Illegal header value". The live deploy uses secret version 2 (`GCP_SECRET_VERSION=2`) for
+all five secrets for this reason.
 
 Then set these GitHub variables and re-run CI on main to deploy:
 
