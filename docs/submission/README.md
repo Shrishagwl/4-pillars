@@ -4,7 +4,8 @@ What the judges asked for, and where it is:
 
 | Deliverable | File |
 |---|---|
-| Working prototype | This repo. Backend runs on Google Cloud Run; everything runs locally with `docker compose up` (see the main README) |
+| Live demo | **https://pillars-514405.web.app** (dashboard on Firebase, backend on Google Cloud Run, Melbourne). Open it in any browser; "Inject fault" and scenario controls need the team's demo key |
+| Working prototype | This repo. Everything also runs locally with `docker compose up` (see the main README) |
 | Architecture diagram | [architecture.png](architecture.png) ([SVG](architecture.svg)) |
 | How the APIs and signals drive the system | [how-the-apis-drive-it.md](how-the-apis-drive-it.md) |
 | Real-world use case, outcomes and impact | [use-case-and-impact.md](use-case-and-impact.md) |

@@ -33,6 +33,10 @@ hidden: each item is something we hit while testing the prototype like an operat
 - **Some controls on the dashboard aren't wired up yet:** search, notifications, the account
   menu, Replay and Override. Scenarios, Evaluation and Inject fault are connected; fault
   injection needs the demo key.
+- **The dashboard doesn't use some of what the backend already does.** The buttons don't record
+  the operator's action yet (the API does, #103); the engine-down warning (#104), the closed-in-the-
+  last-hour list (#100) and the per-incident history aren't shown; the title and map frame are set
+  to the four demo suburbs.
 - **The action history is stored but not shown in full.** The API returns every verdict and
   action for an incident; the dashboard doesn't have a timeline view for it yet.
 - **No export for revenue protection.** They can filter the queue to tampers and read each
