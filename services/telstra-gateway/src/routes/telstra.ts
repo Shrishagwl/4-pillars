@@ -1,5 +1,5 @@
 import {
-  fromMelbourneTimestamp,
+  fromTelstraTimestamp,
   LOC_SUBSCRIPTION_PATHS,
   NETWORK_STATUS_PATH,
   type Outage,
@@ -22,7 +22,7 @@ export interface GatewayOutage extends Omit<Outage, 'start_timestamp' | 'end_tim
 
 function toUtc(text: string | null): string | null {
   if (text === null) return null;
-  return fromMelbourneTimestamp(text)?.toISOString() ?? null;
+  return fromTelstraTimestamp(text)?.toISOString() ?? null;
 }
 
 function incidentOf(req: FastifyRequest): string | undefined {

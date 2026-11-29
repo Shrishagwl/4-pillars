@@ -1,3 +1,4 @@
+import { fromTelstraTimestamp } from '@4p/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
@@ -107,5 +108,52 @@ describe('sandbox mode', () => {
     expect(t.seen[0]?.url).toBe(`${SANDBOX}/oauth/token`);
     expect(t.seen[0]?.body).toContain('grant_type=client_credentials');
     expect(t.seen[1]?.auth).toBe('Bearer from-oauth');
+  });
+
+  it("reads each state's time zone, like the sandbox sends for Bondi", () => {
+    // Sydney summer is UTC+11, Adelaide +10:30, Brisbane (no daylight saving) +10, Perth +8.
+    expect(fromTelstraTimestamp('2026-11-29 15:24:13 Australia/Sydney')?.toISOString()).toBe(
+      '2026-11-29T04:24:13.000Z',
+    );
+    expect(fromTelstraTimestamp('2026-11-29 15:24:13 Australia/Adelaide')?.toISOString()).toBe(
+      '2026-11-29T04:54:13.000Z',
+    );
+    expect(fromTelstraTimestamp('2026-11-29 15:24:13 Australia/Brisbane')?.toISOString()).toBe(
+      '2026-11-29T05:24:13.000Z',
+    );
+    expect(fromTelstraTimestamp('2026-11-29 15:24:13 Australia/Perth')?.toISOString()).toBe(
+      '2026-11-29T07:24:13.000Z',
+    );
+    expect(fromTelstraTimestamp('2026-11-29 15:24:13 Australia/Nowhere')).toBeNull();
+    expect(fromTelstraTimestamp('2026-11-29T15:24:13Z')).toBeNull();
+  });
+
+  it('gives UTC start and end for an outage outside Victoria', async () => {
+    const outage = {
+      state: 'NSW',
+      suburb: 'Bondi',
+      postcode: '2026',
+      start_timestamp: '2026-11-29 15:24:13 Australia/Sydney',
+      end_timestamp: '2026-11-29 18:45:22 Australia/Sydney',
+      root_cause: 'Telstra Network (Hardware/Software/Config)',
+      duration: 12068,
+      description: 'x',
+      is_planned: false,
+      technology: '5G',
+    };
+    const fetchImpl = (async () =>
+      Response.json({ ...NO_OUTAGES, current: [outage] })) as unknown as typeof fetch;
+    app = await buildApp(loadConfig({ TELSTRA_MODE: 'sandbox', TELSTRA_ACCESS_TOKEN: 'pasted' }), {
+      logger: false,
+      fetch: fetchImpl,
+      sleep: async () => {},
+    });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/v1/network-availability?suburb=Bondi&state=NSW&postcode=2026',
+    });
+    const current = res.json().outages.current[0];
+    expect(current.start).toBe('2026-11-29T04:24:13.000Z');
+    expect(current.end).toBe('2026-11-29T07:45:22.000Z');
   });
 });

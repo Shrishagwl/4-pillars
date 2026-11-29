@@ -84,15 +84,44 @@ export function toMelbourneTimestamp(date: Date): string {
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second} Australia/Melbourne`;
 }
 
+/** Every UTC offset an Australian zone uses, in minutes (Perth 8:00 ... Sydney summer 11:00). */
+const AU_OFFSETS = [660, 630, 600, 570, 540, 525, 480];
+const ZONE_FORMATS = new Map<string, Intl.DateTimeFormat>();
+
+function wallClock(date: Date, zone: string): string | null {
+  let format = ZONE_FORMATS.get(zone);
+  if (!format) {
+    try {
+      format = new Intl.DateTimeFormat('en-CA', {
+        timeZone: zone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+      });
+    } catch {
+      return null; // not a real time zone
+    }
+    ZONE_FORMATS.set(zone, format);
+  }
+  const p = Object.fromEntries(format.formatToParts(date).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
+}
+
 /**
- * The reverse: "2026-11-25 11:05:00 Australia/Melbourne" to a Date. Melbourne is UTC+10 or +11
- * depending on daylight saving, so we try both offsets and keep the one that formats back to the
- * same wall-clock time. Returns null for anything else.
+ * The reverse: "2026-11-25 11:05:00 Australia/Melbourne" to a Date. Telstra writes each outage in
+ * its state's zone (the sandbox sends "Australia/Sydney" for Bondi), so any Australia/... zone is
+ * read. We try each Australian UTC offset and keep the one that formats back to the same
+ * wall-clock time in that zone. Returns null for anything else.
  */
-export function fromMelbourneTimestamp(text: string): Date | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2}) Australia\/Melbourne$/.exec(text);
+export function fromTelstraTimestamp(text: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2}) (Australia\/[A-Za-z_]+)$/.exec(text);
   if (!m) return null;
-  const [y, mo, d, h, mi, s] = m.slice(1).map(Number) as [
+  const zone = m[7] as string;
+  const [y, mo, d, h, mi, s] = m.slice(1, 7).map(Number) as [
     number,
     number,
     number,
@@ -100,9 +129,15 @@ export function fromMelbourneTimestamp(text: string): Date | null {
     number,
     number,
   ];
-  for (const offsetHours of [11, 10]) {
-    const date = new Date(Date.UTC(y, mo - 1, d, h - offsetHours, mi, s));
-    if (toMelbourneTimestamp(date) === text) return date;
+  const wanted = text.slice(0, 19);
+  for (const offset of AU_OFFSETS) {
+    const date = new Date(Date.UTC(y, mo - 1, d, h, mi - offset, s));
+    if (wallClock(date, zone) === wanted) return date;
   }
   return null;
+}
+
+/** Same as fromTelstraTimestamp, but only for Melbourne times (what telstra-fake writes). */
+export function fromMelbourneTimestamp(text: string): Date | null {
+  return text.endsWith(' Australia/Melbourne') ? fromTelstraTimestamp(text) : null;
 }
