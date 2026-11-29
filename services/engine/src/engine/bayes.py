@@ -125,6 +125,8 @@ CLUE_WORDS = {
                "listed": "Telstra lists an outage here"},
     "location": {"in place": "the SIM is at the meter's address", "moved": "the SIM has moved"},
 }  # fmt: skip
+# Only clues that make the winner at least 1.1x more likely than the runner-up are listed.
+MIN_PULL = math.log(1.1)
 CAUSE_NAMES = {
     Cause.POWER: "a power outage",
     Cause.NETWORK: "a network outage",
@@ -259,7 +261,7 @@ class NaiveBayes:
             f"{CLUE_WORDS[name][features[name]]}: {math.exp(pull[name]):.1f}x more likely with "
             f"{CAUSE_NAMES[cause]} than {CAUSE_NAMES[runner_up]}"
             for name in strongest
-            if pull[name] > 0
+            if pull[name] > MIN_PULL  # a clue that barely leans either way isn't a reason
         )
         return RuleResult(cause, probabilities[cause], probabilities, "naive-bayes", reasons)
 
