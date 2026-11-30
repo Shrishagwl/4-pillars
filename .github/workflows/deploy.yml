@@ -62,6 +62,7 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
+          fetch-depth: 0 # to compare with the last deployed commit
 
       - name: Validate configuration and deployment code
         env:
@@ -72,17 +73,43 @@ jobs:
           python -c 'from scripts.gcp.deploy import Settings; Settings.from_env()'
           python -m unittest discover -s scripts/gcp/tests -v
 
-      - name: Skip superseded main commits
+      - name: Skip superseded main commits and UI-only changes
         id: current
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
-          if [ "$latest" = "$DEPLOY_SHA" ]; then
-            echo 'deploy=true' >> "$GITHUB_OUTPUT"
-          else
+          if [ "$latest" != "$DEPLOY_SHA" ]; then
             echo 'A newer main commit exists; skipping this deployment.'
+            exit 0
           fi
+
+          # Redeploying restarts every service, which drops a scenario the twin is playing. So skip
+          # it when nothing the backends are built from changed since the last real deploy (one
+          # whose private health checks ran). Compared with that deploy, not the parent commit,
+          # so a backend change whose own deploy was skipped as superseded still goes out.
+          last=''
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs"
+          health='[.jobs[] | select(.name | startswith("Private health"))
+            | select(.conclusion == "success")] | length'
+          for run in $(gh api "$runs?branch=main&status=success&per_page=30" \
+              --jq '.workflow_runs[] | "\(.id),\(.head_sha)"'); do
+            checked=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${run%%,*}/jobs" --jq "$health")
+            if [ "$checked" != '0' ]; then last=${run#*,}; break; fi
+          done
+          ui_only='^(apps/dashboard/|docs/|eval/)|^(firebase\.json|\.firebaserc)$|\.md$'
+          if [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null; then
+            backend=$(git diff --name-only "$last" "$DEPLOY_SHA" | grep -Ev "$ui_only" || true)
+            if [ -z "$backend" ]; then
+              echo "Only the dashboard, docs or eval changed since ${last}; not redeploying the backends."
+              exit 0
+            fi
+            echo "Backend files changed since ${last}:"
+            echo "$backend"
+          else
+            echo 'No earlier deploy found to compare with; deploying.'
+          fi
+          echo 'deploy=true' >> "$GITHUB_OUTPUT"
 
       # Build before OIDC authentication: credentials never enter build contexts.
       - name: Build the existing backend Dockerfiles
