@@ -12,7 +12,10 @@ interface Props {
  * browser tab (sessionStorage), and shown as dots like a password.
  */
 export function DemoKeyField({ onChange }: Props) {
-  const [saved, setSaved] = useState(getDemoKey() !== '');
+  // Read from storage on every render, so every key box on the page agrees: saving or forgetting
+  // the key in one box updates the others the next time they draw.
+  const [, setKeyVersion] = useState(0);
+  const saved = getDemoKey() !== '';
   const [draft, setDraft] = useState('');
 
   if (saved) {
@@ -24,7 +27,7 @@ export function DemoKeyField({ onChange }: Props) {
           className="link-button small"
           onClick={() => {
             setDemoKey('');
-            setSaved(false);
+            setKeyVersion((v) => v + 1);
             onChange?.();
           }}
         >
@@ -42,7 +45,7 @@ export function DemoKeyField({ onChange }: Props) {
         if (!draft.trim()) return;
         setDemoKey(draft.trim());
         setDraft('');
-        setSaved(true);
+        setKeyVersion((v) => v + 1);
         onChange?.();
       }}
     >
