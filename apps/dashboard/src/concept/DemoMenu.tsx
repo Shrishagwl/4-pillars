@@ -1,15 +1,15 @@
 /**
  * The demo controls, kept out of the operator's tabs: a small menu in the header that plays a
- * scenario on the digital twin, so the map reacts on the same screen. Asks for the demo key the
- * first time. The full Scenarios page (fault injection, answer key) is one link away.
+ * scenario on the digital twin, so the map reacts on the same screen. No key needed: it uses
+ * ingest-api's /demo routes, which only play the twin's own scenario files on seed 1 and leave a
+ * run alone for its first minute. The full Scenarios page (fault injection, answer key) still
+ * asks for the demo key and is one link away.
  */
 import { useEffect, useState } from 'react';
-import { DemoKeyField } from '../components/DemoKeyField.tsx';
+import { INGEST_URL } from '../data/source.ts';
 import {
   CONTROLS_AVAILABLE,
-  getDemoKey,
   isBusy,
-  KeyNeeded,
   SCENARIO_TEXT,
   scenarioName,
   twin,
@@ -18,14 +18,25 @@ import {
 import { count } from '../utils/format.ts';
 import { Popover } from './Popover.tsx';
 
-const SEED = 1; // the same run every time, so the demo is repeatable
+const SEED = 1; // the same run every time, so the demo is repeatable (ingest-api fixes it too)
+
+async function demo(path: string, body?: object): Promise<void> {
+  const res = await fetch(`${INGEST_URL}/demo${path}`, {
+    method: 'POST',
+    headers: body ? { 'content-type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error ?? data.detail ?? `The twin answered ${res.status}`);
+  }
+}
 
 export function DemoMenu({ onOpenScenarios }: { onOpenScenarios: () => void }) {
   const { status, refresh } = useTwinStatus(CONTROLS_AVAILABLE, 4000);
   const [names, setNames] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [, setKeyVersion] = useState(0);
   const busy = isBusy(status);
 
   useEffect(() => {
@@ -45,7 +56,6 @@ export function DemoMenu({ onOpenScenarios }: { onOpenScenarios: () => void }) {
       await action();
       await refresh();
     } catch (err) {
-      if (err instanceof KeyNeeded) setKeyVersion((v) => v + 1);
       setError((err as Error).message);
     } finally {
       setSending(false);
@@ -75,21 +85,20 @@ export function DemoMenu({ onOpenScenarios }: { onOpenScenarios: () => void }) {
                 type="button"
                 className="cx-btn"
                 disabled={sending}
-                onClick={() => run(twin.stop)}
+                onClick={() => run(() => demo('/scenarios/stop'))}
               >
                 Stop
               </button>
             </div>
           ) : (
             <>
-              {!getDemoKey() && <DemoKeyField onChange={() => setKeyVersion((v) => v + 1)} />}
               <ul className="cx-demo__list">
                 {names.map((name) => (
                   <li key={name}>
                     <button
                       type="button"
                       disabled={sending}
-                      onClick={() => run(() => twin.start(name, SEED))}
+                      onClick={() => run(() => demo('/scenarios', { name }))}
                     >
                       <b>{SCENARIO_TEXT[name]?.label ?? name}</b>
                       <span>{SCENARIO_TEXT[name]?.what ?? ''}</span>

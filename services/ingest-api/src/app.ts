@@ -6,6 +6,7 @@ import type { Config } from './config.js';
 import { IngestStore } from './db/store.js';
 import { loggerOptions } from './logger.js';
 import { type Publisher, publisherFromEnv } from './publisher.js';
+import { demoRoutes } from './routes/demo.js';
 import { healthRoutes } from './routes/health.js';
 import { incidentRoutes } from './routes/incidents.js';
 import { locCallbackRoutes } from './routes/loc-callback.js';
@@ -54,6 +55,8 @@ export async function buildApp(config: Config, opts: BuildOptions = {}) {
       apiKey: config.adminApiKey,
       fetch: opts.fetch,
     });
+    // Keyless demo scenarios for the live site; only drives the simulated twin.
+    await app.register(demoRoutes, { twinUrl: config.twinUrl, fetch: opts.fetch });
   }
 
   return app;

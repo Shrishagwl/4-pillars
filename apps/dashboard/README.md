@@ -53,5 +53,7 @@ npx firebase-tools deploy --only hosting
 
 The deploy first runs the root `npm run build:firebase` (no `/` in the command, because the
 Firebase CLI on Windows turns it into `\`), which builds the dashboard with
-`.env.firebase`: live data from ingest-api on Cloud Run. The Scenarios tab asks for the demo key
-(ingest-api's admin key) the first time you start a scenario.
+`.env.firebase`: live data from ingest-api on Cloud Run. The "Run a scenario" menu needs no key:
+it uses ingest-api's `/demo` routes (the twin's own scenario files, seed 1, a fresh run is left
+alone for a minute). Fault injection on the classic Scenarios page still asks for the demo key
+(ingest-api's admin key).
