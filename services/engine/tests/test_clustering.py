@@ -143,3 +143,61 @@ def test_a_power_cut_stamped_slightly_in_the_future_is_still_a_burst():
 
     cut = [silent(f"T1-M{n}", -3, code=0) for n in range(1, 5)]  # all detached, 3 min ahead
     assert power_burst_transformers(cut, TOPOLOGY, NOW) == {"T1"}
+
+
+def test_lone_dropouts_in_one_suburb_do_not_chain_together():
+    from test_pipeline import NOW, TOPOLOGY, silent
+
+    # Storm night: two meters fail on their own in Carlton, on different transformers, with two
+    # noise blips between them. Each drop is under 2 minutes from the next, so the suburb rule
+    # used to chain all four into one cluster that read as a network outage.
+    events = [
+        silent("T1-M03", 300, 7),  # meter fault
+        silent("T2-M10", 230, 7),  # noise
+        silent("T3-M07", 160, 7),  # meter fault
+        silent("T4-M05", 90, 7),  # noise
+    ]
+    clusters = cluster_silent_meters(events, TOPOLOGY, NOW, split_bursts=True)
+    assert sorted(ids(c) for c in clusters) == [["T1-M03"], ["T2-M10"], ["T3-M07"], ["T4-M05"]]
+
+
+def test_a_network_outage_still_takes_in_a_lone_meter_near_it():
+    from test_pipeline import NOW, TOPOLOGY, network_outage_in_carlton, silent
+
+    # The outage hits T1-T3 hard, and only one meter on T4 drops, 95 s after the last of them.
+    # That lone meter is close in time to a real outage in its suburb, so it joins it as before.
+    hit = [e for e in network_outage_in_carlton() if TOPOLOGY.get(e.msisdn).transformer_id != "T4"]
+    events = [*hit, silent("T4-M01", 200, 7)]
+    [cluster] = cluster_silent_meters(events, TOPOLOGY, NOW, split_bursts=True)
+    assert cluster.transformer_ids == {"T1", "T2", "T3", "T4"}
+    assert cluster.size == 43
+
+
+def test_a_meter_fault_and_two_blips_on_a_big_transformer_stay_separate():
+    # The live storm-night run: on T-10 (140 meters) M-0846 died and two other meters blipped;
+    # on T-01 (93 meters, same suburb) M-0079 died a minute later. Three silent meters out of
+    # 140 is noise, not a transformer event, so none of the four may join up.
+    big = [Meter(f"T10-{n:03d}", f"6141{n:04d}", "T10", "Coburg") for n in range(140)]
+    small = [Meter(f"T01-{n:03d}", f"6142{n:04d}", "T01", "Coburg") for n in range(93)]
+    topology = Topology(big + small)
+
+    def drop(meter: Meter, minutes_ago: float) -> MeterSilentEvent:
+        when = NOW - timedelta(minutes=minutes_ago)
+        return MeterSilentEvent(
+            eventId=f"e-{meter.meter_id}",
+            subscriptionId="sub-1",
+            msisdn=meter.msisdn,
+            reasonCode=7,
+            reasonGroup=reason_group(7),
+            eventTime=when,
+            receivedAt=when,
+        )
+
+    events = [drop(big[0], 8), drop(big[44], 7.5), drop(small[5], 6.5), drop(big[69], 5)]
+    clusters = cluster_silent_meters(events, topology, NOW, split_bursts=True)
+    assert [c.size for c in clusters] == [1, 1, 1, 1]
+
+    # The same transformer with 20 of its meters silent is busy, and they are one cluster.
+    cut = [drop(big[n], 4 + n * 0.01) for n in range(20)]
+    [cluster] = cluster_silent_meters(cut, topology, NOW)
+    assert cluster.size == 20

@@ -338,3 +338,19 @@ def test_an_aged_out_incident_is_closed_in_the_database(store):
     s.tick()  # past the 45-minute linger: closed
     assert count(store, "SELECT count(*) FROM engine.incidents WHERE closed_at IS NOT NULL") == 1
     assert store.latest_verdicts() == []
+
+
+def test_an_incident_merged_into_a_bigger_one_is_left_out_of_the_dashboard_feed(store):
+    from engine.tracker import MERGED_REASON
+
+    outage = network_outage_in_carlton()
+    first_two = [outage[0], outage[14]]  # T1-M01 and T2-M01: one meter each, not yet one event
+    s = service(store=store)
+    s.rebuild()
+    s.accept(with_uuids(first_two))
+    assert count(store, "SELECT count(*) FROM engine.incidents") == 2
+    s.accept(with_uuids(outage))  # the rest of the outage: one cluster takes both in
+    reasons = [r[0] for r in store._conn.execute("SELECT close_reason FROM engine.incidents")]
+    assert sorted(reasons, key=str) == sorted([None, MERGED_REASON], key=str)
+    [shown] = store.latest_verdicts(include_closed_since=NOW - timedelta(hours=1))
+    assert shown["cause"] == "NETWORK" and shown["closedAt"] is None

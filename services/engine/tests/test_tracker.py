@@ -126,3 +126,22 @@ def test_a_closed_incident_says_why():
     assert tracker.update([event], NOW + timedelta(minutes=50)) == []  # past the linger
     [closed] = tracker.closed
     assert closed.close_reason == "still silent after 45 minutes; no longer tracked by the engine"
+
+
+def test_a_network_outage_ageing_out_does_not_fall_apart_into_meter_faults():
+    # T1 and T2 drop hard, then one meter each on T3 and T4 a minute later. Once T1 and T2 age
+    # out of the window, the two meters left are on transformers that aren't busy, so they are
+    # split apart. The incident must stay one network outage, not turn into meter faults.
+    hit = [f"T{t}-M{n:02d}" for t in (1, 2) for n in range(1, 15)]
+    events = [silent(m, 500 - i * 5, 7) for i, m in enumerate(hit)]
+    events += [silent("T3-M01", 300, 7), silent("T4-M01", 250, 7)]
+    tracker = IncidentTracker(TOPOLOGY, split_bursts=True)
+    [incident] = tracker.update(events, NOW)
+    assert incident.assessment.result.cause is Cause.NETWORK
+    assert len(incident.meter_ids) == 30
+
+    later = NOW + timedelta(seconds=570)  # T1 and T2 have aged out, T3-M01 and T4-M01 have not
+    [still] = tracker.update(events, later)
+    assert still.incident_id == incident.incident_id
+    assert still.assessment.result.cause is Cause.NETWORK
+    assert len(still.meter_ids) == 30

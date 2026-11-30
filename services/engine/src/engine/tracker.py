@@ -21,6 +21,10 @@ from .topology import Topology
 # How long an incident whose meters are still dark stays open after they age out of the
 # 15-minute window (engine v3). Long enough for a moved SIM to show up (5-30 min in the twin).
 DEFAULT_LINGER = timedelta(minutes=45)
+# Close reason for an incident whose meters all ended up in another one: a few early drops of an
+# outage, before it was big enough to be one cluster. Not a real incident, so the dashboard's
+# list leaves these out (store.latest_verdicts).
+MERGED_REASON = "merged into a bigger incident"
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,6 +127,8 @@ class IncidentTracker:
 
         still_open: list[Incident] = []
         unclaimed = list(self.open)
+        in_clusters = {m.meter.meter_id for a in assessments for m in a.cluster.members}
+        assessments, absorbed = self._absorb_pieces(assessments, unclaimed, now)
         for assessment in assessments:
             meter_ids = {m.meter.meter_id for m in assessment.cluster.members}
             # Same incident as before = the open incident it shares the most meters with.
@@ -135,7 +141,7 @@ class IncidentTracker:
                 unclaimed.remove(match)
                 incident = match
                 old = incident.assessment
-                if self._winding_down(old, meter_ids, now):
+                if match.incident_id in absorbed or self._winding_down(old, meter_ids, now):
                     # Keep the whole cluster, but still listen to the APIs: a tamper's SIM
                     # can turn up somewhere else long after the meter went quiet.
                     assessment = assess_cluster(
@@ -155,6 +161,14 @@ class IncidentTracker:
         # Whatever was open and no longer shows up has aged out of the 15-minute window
         # (or its meters came back).
         for incident in unclaimed:
+            if incident.meter_ids <= in_clusters:
+                # All its meters are now part of other incidents (a few early drops that a bigger
+                # outage has since taken in). Keeping it open would count them twice, and a lone
+                # meter left lingering ends up with a technician sent to it.
+                incident.closed_at = now
+                incident.close_reason = MERGED_REASON
+                self.closed.append(incident)
+                continue
             if self._still_dark(incident, now, signals):
                 # Its meters are still silent, they just went quiet over 15 minutes ago. Keep it
                 # open and keep listening: a tampered SIM can turn up elsewhere 5-30 minutes
@@ -200,6 +214,40 @@ class IncidentTracker:
             (back := restored.get(m.meter.msisdn)) is not None and back >= m.silent_at
             for m in incident.assessment.cluster.members
         )
+
+    @staticmethod
+    def _absorb_pieces(
+        assessments: list[Assessment], incidents: list[Incident], now: datetime
+    ) -> tuple[list[Assessment], dict[str, set[str]]]:
+        """Drop the extra pieces of an incident that is only ageing out.
+
+        As a big outage ages out of the window, the last few meters left in it are often each
+        the only silent one on their transformer, and the clustering no longer chains lone
+        meters. Without this the incident would match one of those pieces and become a "meter
+        fault", and the rest would open new incidents. If every cluster touching an incident is
+        made only of its own meters and some of its meters aged out, nothing new was learned: the
+        incident keeps its whole cluster (like `_winding_down`) and the extra pieces are dropped.
+        A meter that came back online early doesn't stop this. Returns the assessments left, and
+        for each such incident the meters of all its pieces.
+        """
+        aged_out = now - DEFAULT_WINDOW
+        drop: set[int] = set()
+        absorbed: dict[str, set[str]] = {}
+        for incident in incidents:
+            old_ids = incident.meter_ids
+            pieces = [
+                i
+                for i, a in enumerate(assessments)
+                if {m.meter.meter_id for m in a.cluster.members} & old_ids
+            ]
+            if len(pieces) < 2:
+                continue
+            seen = {m.meter.meter_id for i in pieces for m in assessments[i].cluster.members}
+            gone = [m for m in incident.assessment.cluster.members if m.meter.meter_id not in seen]
+            if seen <= old_ids and any(m.silent_at < aged_out for m in gone):
+                drop.update(pieces[1:])
+                absorbed[incident.incident_id] = seen
+        return [a for i, a in enumerate(assessments) if i not in drop], absorbed
 
     @staticmethod
     def _winding_down(old: Assessment, meter_ids: set[str], now: datetime) -> bool:
