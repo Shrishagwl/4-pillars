@@ -11,6 +11,7 @@ the numbers are the same every time.
     uv run pillars-eval sensitivity  --seeds 20 --out results/
     uv run pillars-eval holdout                 --out results/   # the final check
     uv run pillars-eval live                    --out results/   # needs `docker compose up`
+    uv run pillars-eval models       --seeds 30 --out results/   # v3 vs v4, clean vs messy runs
 
 `run --update-engine-model` also saves the v3 model the engine service ships with.
 
@@ -24,6 +25,7 @@ the numbers are the same every time.
 | `experiments.py` | Ablations, API-improvement tests (#42) and sensitivity tests (#45) |
 | `final.py` | Held-out runs with 95% bootstrap ranges, reliability, multi-fault replays |
 | `live.py` | The same scenarios through the running services vs the library |
+| `models.py` | v3 (naive Bayes) vs v4 (logistic regression), trained and tested on clean and messy runs |
 
 ## Systems
 
@@ -35,6 +37,10 @@ the numbers are the same every time.
 - **B0**: send a technician to any meter silent for 15 minutes, one job per transformer.
 - **B1**: the same, but first ask the Outage API about each silent meter's suburb and wait if
   an outage is listed (#34).
+
+- **engine-v4**: v3 with logistic regression in place of naive Bayes, trained on messy runs
+  (`SimSettings(messy=True)`: each run draws its own last-gasp share, outage size and spread,
+  listing lag, noise level, lost reports and clock jitter). Results: `results/models.md`.
 
 ## Which runs are for what
 

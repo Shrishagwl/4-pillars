@@ -20,6 +20,7 @@ from engine.bayes import NaiveBayes
 from engine.clues import Clues, compute_clues
 from engine.clustering import cluster_silent_meters
 from engine.contracts import Cause
+from engine.logreg import LogisticRegression
 
 from .runner import cached_run
 from .sim import KINDS, SimSettings
@@ -125,3 +126,17 @@ def v3_system(model: NaiveBayes, name: str = "engine-v3", **overrides) -> Engine
         **overrides,
     }
     return EngineSystem(name=name, scorer=model.score, **options)
+
+
+def train_v4(settings: SimSettings | None = None, drop: Collection[str] = ()) -> LogisticRegression:
+    """v4's model: logistic regression on the same examples v3 learns from (what v3 sees), with
+    the L2 strength picked on the calibration seeds instead of a temperature."""
+    settings = settings or SimSettings()
+    examples = training_examples(settings, location_restores=True)
+    calibration = training_examples(settings, seeds=CALIBRATION_SEEDS, location_restores=True)
+    return LogisticRegression.fit_l2(examples, calibration, drop=drop)
+
+
+def v4_system(model: LogisticRegression, name: str = "engine-v4", **overrides) -> EngineSystem:
+    """v4 = v3 with the logistic regression model in place of naive Bayes."""
+    return v3_system(model, name=name, **overrides)

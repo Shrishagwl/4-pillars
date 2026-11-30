@@ -1,0 +1,13 @@
+model,tested on,accuracy,brier,calibration,said 99%+,cost / run,false dispatches / run
+"v3 NB, trained clean",clean,0.9920,0.0340,0.0520,0.6420,46,0.0700
+"v4 LR, trained clean",clean,0.9920,0.0350,0.0480,0.7420,46,0.0700
+"v3 NB, trained messy",clean,0.9920,0.0480,0.0870,0.5000,176,0.1800
+"v4 LR, trained messy",clean,0.9920,0.0400,0.0740,0.6000,46,0.0700
+"v3 NB, trained clean",messy,0.8420,0.2600,0.0670,0.5460,578,0.7300
+"v4 LR, trained clean",messy,0.8580,0.2470,0.0920,0.5630,578,0.7300
+"v3 NB, trained messy",messy,0.8920,0.1750,0.0170,0.5630,504,0.7400
+"v4 LR, trained messy",messy,0.9000,0.1590,0.0140,0.6220,461,0.7300
+"v3 NB, trained clean",messy + look-alikes,0.7670,0.3860,0.1390,0.5040,653,0.7800
+"v4 LR, trained clean",messy + look-alikes,0.7920,0.3580,0.1420,0.4870,599,0.7500
+"v3 NB, trained messy",messy + look-alikes,0.7500,0.4180,0.1380,0.4200,634,0.8700
+"v4 LR, trained messy",messy + look-alikes,0.6920,0.4830,0.1730,0.4960,681,0.9300

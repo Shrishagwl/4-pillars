@@ -21,6 +21,9 @@ explains why. Calls Telstra only through telstra-gateway.
    so it drops out of the cluster (a brief dropout, not a dead meter).
 3. **Clues** (`clues.py`) and **cause** (`bayes.py`): the v3 model, naive Bayes trained on
    simulated runs. The hand-written v1 rules (`rules.py`) are still there (`SCORER=v1`).
+   `SCORER=v4` (`logreg.py`) is logistic regression on the same clues, trained on messy runs:
+   it doesn't count the same evidence twice, so its confidence holds up better when the world
+   is messier than the twin's defaults (`eval/results/models.md`).
 4. **Action** (`decision.py`): cheapest expected cost using the cost table in
    `docs/decision-costs.md`; below 60% confidence it asks a person. A visit to a cluster of up
    to 3 meters that went quiet less than 15 minutes ago is held (`HOLD_AND_RECHECK`): most lone
@@ -45,6 +48,6 @@ Each batch, and a tick every 30 s, re-scores everything; incidents and verdicts 
 | `DATABASE_URL` | empty = no database |
 | `GATEWAY_URL` | `http://localhost:8082` |
 | `INGEST_URL` | empty = no live service (the meter list comes from ingest-api) |
-| `SCORER` | `v3` (the model in `src/engine/models/v3.json`); `v1` = the rules |
+| `SCORER` | `v3` (the model in `src/engine/models/v3.json`); `v4` = logistic regression (`models/v4.json`); `v1` = the rules |
 | `MODEL_PATH` | another model.json instead of the bundled one |
 | `LLM_SUMMARY`, `GCP_PROJECT` | optional Gemini summaries |

@@ -91,3 +91,57 @@ def test_events_until_only_returns_what_has_happened():
 def test_unknown_kind_is_rejected():
     with pytest.raises(ValueError, match="unknown kind"):
         simulate("flood", 1)
+
+
+# --- messy runs and look-alikes
+
+
+def _transformers(run):
+    by = {m.msisdn: m for m in run.grid.meters}
+    return {
+        by[e.msisdn].transformer_id
+        for e in run.events
+        if by[e.msisdn].meter_id in run.truth_meter_ids
+    }
+
+
+def test_messy_runs_are_repeatable_and_differ_from_clean_ones():
+    messy = SimSettings(messy=True)
+    assert simulate("network", 0, messy).events == simulate("network", 0, messy).events
+    assert simulate("network", 0, messy).events != simulate("network", 0).events
+
+
+def test_a_network_outage_can_look_like_a_power_cut():
+    # Seed 0's messy draw: a cell lined up with one transformer, some meters sending last gasps.
+    from evaluation.sim import messy_settings
+
+    stress = SimSettings(messy=True, lookalikes=True)
+    knobs = messy_settings("network", 0, stress)
+    assert knobs.network_one_transformer and knobs.network_last_gasp_share > 0
+    assert not messy_settings("network", 0, SimSettings(messy=True)).network_one_transformer
+    run = simulate("network", 0, stress)
+    assert run.truth is Cause.NETWORK
+    assert len(_transformers(run)) == 1
+    groups = {
+        e.reasonGroup
+        for e in run.events
+        if e.msisdn in {m.msisdn for m in run.grid.meters if m.meter_id in run.truth_meter_ids}
+    }
+    assert ReasonGroup.DETACHED in groups
+
+
+def test_a_power_cut_on_one_feeder_only_darkens_part_of_the_transformer():
+    whole = simulate("power", 1)
+    feeder = simulate("power", 1, SimSettings(power_share=0.3))
+    assert feeder.truth_meter_ids < whole.truth_meter_ids
+    assert len(feeder.truth_meter_ids) == round(0.3 * len(whole.truth_meter_ids))
+
+
+def test_flipped_codes_change_only_the_code_family():
+    clean = simulate("power", 2)
+    flipped = simulate("power", 2, SimSettings(code_flip_rate=0.5))
+    assert [e.msisdn for e in clean.events] == [e.msisdn for e in flipped.events]
+    changed = sum(
+        a.reasonGroup != b.reasonGroup for a, b in zip(clean.events, flipped.events, strict=True)
+    )
+    assert 0 < changed < len(clean.events)
