@@ -69,7 +69,7 @@ export const SCENARIO_TEXT: Record<string, { label: string; what: string }> = {
 };
 
 /** A scenario's name as people say it ("Storm night", "Injected meter fault"). */
-export function scenarioName(name: string | undefined): string {
+export function scenarioName(name: string | null | undefined): string {
   return (name && SCENARIO_TEXT[name]?.label) ?? name ?? '';
 }
 

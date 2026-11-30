@@ -1,7 +1,7 @@
 /**
- * Story screen (?story): one incident told the way a judge needs it, in the team's own four
- * pillars. Answer first, then Signal -> Insight -> Decision -> Action, then today's rule against
- * 4 Pillars. Every number comes from the live system: the incident, the engine's stored history
+ * Incident report: opened from the dashboard (one click deep), it explains a single incident in
+ * the team's own four pillars. Answer first, then Signal -> Insight -> Decision -> Action, then
+ * today's rule against 4 Pillars. It has no queue or navigation of its own. Every number comes from the live system: the incident, the engine's stored history
  * and each meter's Loss of Connectivity reports (GET /meters/events).
  */
 import { useEffect, useState } from 'react';
@@ -10,7 +10,7 @@ import { MeterMap } from '../components/MeterMap.tsx';
 import { fetchHistory, type History } from '../data/actions.ts';
 import { SOURCE } from '../data/source.ts';
 import type { Action, Cause, ClosedIncident, Incident, Meter } from '../types.ts';
-import { ACTION_TEXT, actionSentence, CAUSE_STYLE } from '../utils/causes.ts';
+import { ACTION_TEXT, actionSentence, CAUSE_STYLE, TELSTRA_CAUSE_COLOR } from '../utils/causes.ts';
 import { savedDollars } from '../utils/costs.ts';
 import { clockTime, dollars, duration, splitEvidence } from '../utils/format.ts';
 import './story.css';
@@ -48,14 +48,6 @@ const VERDICT_PAST: Record<Cause, string> = {
   TAMPER: 'Someone may have tampered with it',
 };
 
-/** Two incidents can share a suburb, so a lone meter is named by its meter, a group by its size. */
-function shortName(i: Incident): { place: string; detail: string } {
-  return {
-    place: i.suburb,
-    detail: i.meterCount === 1 ? (i.meterIds[0] ?? '1 meter') : `${i.meterCount} meters`,
-  };
-}
-
 const ACTION_SHORT: Record<Action, string> = {
   DISPATCH_POWER_CREW: 'Send a power crew',
   WAIT_FOR_NETWORK: "Don't send anyone",
@@ -71,84 +63,6 @@ const TODAY_NOTE: Record<Cause, string> = {
   METER_FAULT: 'The right job, at the same time.',
   TAMPER: 'The meter gets replaced; nobody asks who took it.',
 };
-
-const WAITING: Action[] = ['HOLD_AND_RECHECK', 'WAIT_FOR_NETWORK'];
-
-export function StoryPage(props: StoryProps) {
-  const { incidents, meters, isDone } = props;
-  const rank = (i: Incident) => (isDone(i.incidentId) ? 2 : WAITING.includes(i.action) ? 1 : 0);
-  const ranked = [...incidents].sort((a, b) => rank(a) - rank(b) || b.meterCount - a.meterCount);
-  // When nothing is open, the most recent closed incidents are still real and worth showing.
-  const earlier = props.closed.slice(0, 4);
-  const [picked, setPicked] = useState<string | undefined>();
-  const incident =
-    [...ranked, ...earlier].find((i) => i.incidentId === picked) ?? ranked[0] ?? earlier[0];
-  const meterCount = meters.length.toLocaleString('en-AU');
-  // Everything else lives in the dashboard (this page is the front door to it).
-  const dashboardHref = window.location.pathname;
-
-  const pill = (i: Incident, closed: boolean) => {
-    const { place, detail } = shortName(i);
-    const on = i === incident;
-    return (
-      <button
-        key={i.incidentId}
-        type="button"
-        className={`${on ? 'is-on' : ''}${closed ? ' is-closed' : ''}`}
-        title={`${i.incidentId} · transformer ${i.transformerIds.join(', ')}`}
-        onClick={() => setPicked(i.incidentId)}
-      >
-        <CauseMark cause={i.cause} color={on ? '#fff' : '#131a35'} />
-        {place} <span>{detail}</span>
-      </button>
-    );
-  };
-
-  return (
-    <div className="st">
-      <header className="st-bar">
-        <div className="st-lockup">
-          <img src="/brand/telstra-logo.png" alt="Telstra" />
-          <span>4 Pillars</span>
-        </div>
-        <nav className="st-switch" aria-label="Incidents">
-          {ranked.slice(0, 6).map((i) => pill(i, false))}
-          {ranked.length === 0 && earlier.length > 0 && (
-            <>
-              <span className="st-switch__label">Earlier</span>
-              {earlier.map((i) => pill(i, true))}
-            </>
-          )}
-        </nav>
-        <span className={`st-live${props.live ? '' : ' st-live--down'}`}>
-          <i aria-hidden="true" />
-          {props.live ? 'Live' : 'Not live'}
-        </span>
-        <a className="st-door" href={dashboardHref}>
-          Open the dashboard
-        </a>
-      </header>
-
-      {ranked.length === 0 && (
-        <p className="st-calm">
-          All {meterCount} meters are reporting right now.
-          {incident ? " Here's the last incident and how it was decided." : ''}
-        </p>
-      )}
-
-      {incident ? (
-        <Story key={incident.incidentId} {...props} incident={incident} meters={meters} />
-      ) : (
-        <section className="st-hero st-hero--calm">
-          <div className="st-hero__text">
-            <p className="st-eyebrow">All {meterCount} meters</p>
-            <h1>Every meter is reporting. Nothing needs a truck right now.</h1>
-          </div>
-        </section>
-      )}
-    </div>
-  );
-}
 
 export function Story(props: StoryProps & { incident: Incident }) {
   const { incident, meters } = props;
@@ -199,7 +113,12 @@ export function Story(props: StoryProps & { incident: Incident }) {
   const switchedIn =
     first && settled ? duration(Date.parse(settled.at) - Date.parse(first.at)) : null;
   const firstSaw = first?.meterCount ?? 1;
-  const reason = ev.get('Verdict')?.match(/\(([^;)]*(?:\([^)]*\))?[^;)]*)/)?.[1];
+  const rawReason = ev.get('Verdict')?.match(/\(([^;)]*(?:\([^)]*\))?[^;)]*)/)?.[1];
+  // Close a bracket the match cut off, e.g. "no last gasp (the power-loss signal".
+  const reason =
+    rawReason && rawReason.split('(').length > rawReason.split(')').length
+      ? `${rawReason})`
+      : rawReason;
 
   const saved = savedDollars(incident);
   const answeredIn = incident.firstVerdictAt
@@ -213,8 +132,9 @@ export function Story(props: StoryProps & { incident: Incident }) {
       <section className="st-hero">
         <div className="st-hero__text">
           <p className="st-eyebrow">
-            <span className="st-mono">{incident.incidentId}</span> · {incident.suburb} · first
-            report {clockTime(incident.openedAt)}
+            {closed ? 'Closed incident · ' : ''}
+            <span className="st-mono">{incident.incidentId.toUpperCase()}</span> · {incident.suburb}{' '}
+            · first report {clockTime(incident.openedAt)}
           </p>
           <h1>
             {n} {meterWord} in {incident.suburb} went silent.{' '}
@@ -229,7 +149,7 @@ export function Story(props: StoryProps & { incident: Incident }) {
           </h1>
           <p className="st-sub">
             {closed ? 'Recommended: ' : ''}
-            {actionSentence(incident)} <span>· {pct}% sure</span>
+            {actionSentence(incident)} <span>· engine score {pct}%</span>
           </p>
           {closed ? (
             <p className="st-closed">
@@ -248,115 +168,123 @@ export function Story(props: StoryProps & { incident: Incident }) {
             </div>
           )}
         </div>
-        <div className="st-hero__map">
-          <MeterMap
-            meters={meters}
-            incidents={props.incidents}
-            selectedId={incident.incidentId}
-            focusId={incident.incidentId}
-          />
+        <div className="st-map-block">
+          <p className="st-map-label">Demo area: Melbourne north</p>
+          <div className="st-hero__map">
+            <MeterMap
+              meters={meters}
+              incidents={closed ? [...props.incidents, closed] : props.incidents}
+              selectedId={incident.incidentId}
+              focusId={incident.incidentId}
+              colorOf={(i) => TELSTRA_CAUSE_COLOR[i.cause]}
+            />
+          </div>
         </div>
       </section>
 
-      <section className="st-pillars" aria-label="How 4 Pillars decided">
-        <article className="st-pillar">
-          <p className="st-step">
-            <b>1</b> Signal
-          </p>
-          <p className="st-source">Telstra Loss of Connectivity</p>
-          <h2>
-            {n === 1
-              ? '1 SIM dropped'
-              : drops.length
-                ? `${n} SIMs dropped, ${inFirst30s} in the first 30 s`
-                : `${n} SIMs dropped within ${spreadSeconds < 60 ? `${Math.round(spreadSeconds)} s` : `${Math.round(spreadSeconds / 60)} min`}`}
-          </h2>
-          <p>
-            {drops.length
-              ? lastGasps === 0
-                ? drops.length === 1
-                  ? 'No last gasp, so the power is still on: it just lost signal.'
-                  : 'None sent a last gasp, so the power is still on: they just lost signal.'
-                : lastGasps === drops.length
-                  ? 'Every one sent a last gasp: the power went off.'
-                  : `${Math.round((lastGasps / drops.length) * 100)}% sent a last gasp (power lost); the rest just lost signal.`
-              : (ev.get('Reason codes') ?? '')
-                  .replace('detached (includes last gasp)', 'sent a last gasp')
-                  .replace('detection timeout', 'lost signal')}
-          </p>
-          {drops.length > 0 && <Signature drops={drops} meters={meters} />}
-        </article>
+      <div className="st-band">
+        <section className="st-pillars" aria-label="How 4 Pillars decided">
+          <article className="st-pillar">
+            <p className="st-step">
+              <b>1</b> Signal
+            </p>
+            <p className="st-source">Telstra Loss of Connectivity</p>
+            <h2>
+              {n === 1
+                ? '1 SIM dropped'
+                : drops.length
+                  ? `${n} SIMs dropped, ${inFirst30s} in the first 30 s`
+                  : `${n} SIMs dropped within ${spreadSeconds < 60 ? `${Math.round(spreadSeconds)} s` : `${Math.round(spreadSeconds / 60)} min`}`}
+            </h2>
+            <p>
+              {drops.length
+                ? lastGasps === 0
+                  ? drops.length === 1
+                    ? 'No last gasp, so it looks like lost signal, not lost power. Not confirmed in the field.'
+                    : 'None sent a last gasp, so it looks like lost signal, not lost power. Not confirmed in the field.'
+                  : lastGasps === drops.length
+                    ? 'Every one sent a last gasp: the power went off.'
+                    : `${Math.round((lastGasps / drops.length) * 100)}% sent a last gasp (power lost); the rest just lost signal.`
+                : (ev.get('Reason codes') ?? '')
+                    .replace('detached (includes last gasp)', 'sent a last gasp')
+                    .replace('detection timeout', 'lost signal')}
+            </p>
+            {drops.length > 0 && <Signature drops={drops} meters={meters} />}
+          </article>
 
-        <article className="st-pillar">
-          <p className="st-step">
-            <b>2</b> Insight
-          </p>
-          <p className="st-source">Telstra Network Availability · Location Verification · grid</p>
-          <h2>{insightHeadline(ev.get('Outage API'), incident.cause)}</h2>
-          <ul>
-            {incident.cause === 'POWER' &&
-              (ev.get('Outage API') ?? '').startsWith('outage listed') && (
-                <li>
-                  But these meters sent a power-loss signal, so it's the power, not the network
-                </li>
+          <article className="st-pillar">
+            <p className="st-step">
+              <b>2</b> Insight
+            </p>
+            <p className="st-source">Telstra Network Availability · Location Verification · grid</p>
+            <h2>{insightHeadline(ev.get('Outage API'), incident.cause)}</h2>
+            <ul>
+              {incident.cause === 'POWER' &&
+                (ev.get('Outage API') ?? '').startsWith('outage listed') && (
+                  <li>
+                    But these meters sent a power-loss signal, so it's the power, not the network
+                  </li>
+                )}
+              <li>{locationLine(ev.get('Location Verification'), n)}</li>
+              {gridLine(ev.get('Where'), incident.transformerIds) && (
+                <li>{gridLine(ev.get('Where'), incident.transformerIds)}</li>
               )}
-            <li>{locationLine(ev.get('Location Verification'), n)}</li>
-            {gridLine(ev.get('Where'), incident.transformerIds) && (
-              <li>{gridLine(ev.get('Where'), incident.transformerIds)}</li>
-            )}
-          </ul>
-        </article>
+            </ul>
+          </article>
 
-        <article className="st-pillar">
-          <p className="st-step">
-            <b>3</b> Decision
-          </p>
-          <p className="st-source">4 Pillars engine</p>
-          <h2>
-            <CauseMark cause={incident.cause} color="#131a35" /> {CAUSE_STYLE[incident.cause].label}
-            , {pct}% sure
-          </h2>
-          <p>
-            {changed
-              ? `First read, on ${firstSaw} ${firstSaw === 1 ? 'meter' : 'meters'}: ${CAUSE_STYLE[first.cause as Cause]?.label.toLowerCase() ?? first.cause}. Switched ${switchedIn ? `within ${switchedIn}` : 'soon after'} as more reports arrived.`
-              : first
-                ? `Same answer since ${clockTime(first.at)}, as reports kept arriving.`
-                : ''}
-          </p>
-          {reason && <p className="st-reason">Main reason: {reason}.</p>}
-        </article>
+          <article className="st-pillar">
+            <p className="st-step">
+              <b>3</b> Decision
+            </p>
+            <p className="st-source">4 Pillars engine</p>
+            <h2>
+              <CauseMark cause={incident.cause} color="#131a35" />{' '}
+              {CAUSE_STYLE[incident.cause].label}, engine score {pct}%
+            </h2>
+            <p>
+              {changed
+                ? `First read, on ${firstSaw} ${firstSaw === 1 ? 'meter' : 'meters'}: ${CAUSE_STYLE[first.cause as Cause]?.label.toLowerCase() ?? first.cause}. Switched ${switchedIn ? `within ${switchedIn}` : 'soon after'} as more reports arrived.`
+                : first
+                  ? `Same answer since ${clockTime(first.at)}, as reports kept arriving.`
+                  : ''}
+            </p>
+            {reason && <p className="st-reason">Main reason: {reason}.</p>}
+          </article>
 
-        <article className="st-pillar st-pillar--action">
-          <p className="st-step">
-            <b>4</b> Action
-          </p>
-          <p className="st-source">For the operator</p>
-          <h2>{ACTION_SHORT[incident.action]}</h2>
-          <p>
-            {saved > 0
-              ? `Expected saving ${dollars(saved)} against today's 15-minute rule.`
-              : 'Costs the same as today; the difference is knowing why.'}
-          </p>
-        </article>
-      </section>
+          <article className="st-pillar st-pillar--action">
+            <p className="st-step">
+              <b>4</b> Action
+            </p>
+            <p className="st-source">
+              {closed ? 'What the operator was told' : 'For the operator'}
+            </p>
+            <h2>{ACTION_SHORT[incident.action]}</h2>
+            <p>
+              {saved > 0
+                ? `Expected saving ${dollars(saved)} against today's 15-minute rule.`
+                : 'Costs the same as today; the difference is knowing why.'}
+            </p>
+          </article>
+        </section>
 
-      <section className="st-compare" aria-label="Today's rule against 4 Pillars">
-        <div>
-          <h3>Today's 15-minute rule</h3>
-          <p>
-            Waits 15 minutes, then sends a technician to each silent transformer: {jobs}{' '}
-            {jobs === 1 ? 'job' : 'jobs'}, first at {firstTruck}. {TODAY_NOTE[incident.cause]}
-          </p>
-        </div>
-        <div>
-          <h3>With 4 Pillars</h3>
-          <p>
-            {answeredIn ? `Answered ${answeredIn} after Telstra's first report: ` : ''}
-            {ACTION_SHORT[incident.action].toLowerCase()}.{' '}
-            {saved > 0 ? `Expected saving ${dollars(saved)}.` : ''}
-          </p>
-        </div>
-      </section>
+        <section className="st-compare" aria-label="Today's rule against 4 Pillars">
+          <div>
+            <h3>Today's 15-minute rule</h3>
+            <p>
+              Waits 15 minutes, then sends a technician to each silent transformer: {jobs}{' '}
+              {jobs === 1 ? 'job' : 'jobs'}, first at {firstTruck}. {TODAY_NOTE[incident.cause]}
+            </p>
+          </div>
+          <div>
+            <h3>With 4 Pillars</h3>
+            <p>
+              {answeredIn ? `Answered ${answeredIn} after Telstra's first report: ` : ''}
+              {ACTION_SHORT[incident.action].toLowerCase()}.{' '}
+              {saved > 0 ? `Expected saving ${dollars(saved)}.` : ''}
+            </p>
+          </div>
+        </section>
+      </div>
     </>
   );
 }

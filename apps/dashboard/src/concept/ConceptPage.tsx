@@ -1,5 +1,5 @@
 /**
- * Design concept (?concept): control room + outage desk.
+ * Main screens: control room + outage desk (the older dashboard is at ?classic).
  *
  * Calm and editorial: warm white page, a sand filter band, hairlines between panes, navy text,
  * blue only for the active tab, selection and the one action. Every statement says where it came
@@ -7,7 +7,7 @@
  * operators would ("Suspected power fault", "Isolated meter offline", "Cause undetermined"), and
  * nothing claims more than the system knows ("Not confirmed in the field").
  *
- *   Control room  queue | map + event log | evidence by question, recommendation, owner
+ *   Control room  map + event log | evidence by question, recommendation, owner
  *   Outage desk   one table; Open shows the incident's story (answer first, four pillars)
  *
  * Ownership is real: saved through ingest-api's actions (#103) as ASSIGN with the owner as the
@@ -17,22 +17,36 @@ import { useEffect, useRef, useState } from 'react';
 import { CauseMark } from '../components/CauseMark.tsx';
 import { MeterMap } from '../components/MeterMap.tsx';
 import { fetchHistory, recordAction, type Saved } from '../data/actions.ts';
+import { EvaluationPage } from '../pages/EvaluationPage.tsx';
+import { ScenariosPage } from '../pages/ScenariosPage.tsx';
 import type { Action, Cause, ClosedIncident, Incident, Meter } from '../types.ts';
-import { ACTION_TEXT, actionSentence, CAUSE_STYLE, humanise, recheckAt } from '../utils/causes.ts';
-import { chooseAction } from '../utils/costs.ts';
 import {
-  clockSeconds,
-  clockTime,
-  clockWithZone,
-  count,
-  dollars,
-  splitEvidence,
-} from '../utils/format.ts';
+  ACTION_TEXT,
+  actionSentence,
+  CAUSE_STYLE,
+  humanise,
+  ONLINE_COLOR,
+  recheckAt,
+  TELSTRA_CAUSE_COLOR,
+} from '../utils/causes.ts';
+import { chooseAction, savedDollars } from '../utils/costs.ts';
+import { clockSeconds, clockWithZone, count, dollars, splitEvidence } from '../utils/format.ts';
+import { DemoMenu } from './DemoMenu.tsx';
+import { ProofNote } from './ProofNote.tsx';
 import { Story } from './StoryPage.tsx';
 import './concept.css';
 
 type Priority = 'act' | 'wait' | 'done';
-type Workspace = 'room' | 'desk';
+type Workspace = 'room' | 'desk' | 'scenarios' | 'evaluation';
+const WORKSPACES: Workspace[] = ['room', 'desk', 'scenarios', 'evaluation'];
+/** Only the operator's two workspaces are tabs; the proof and the demo are reached from where they're needed. */
+const TABS: Workspace[] = ['room', 'desk'];
+const TAB_NAME: Record<Workspace, string> = {
+  room: 'Control room',
+  desk: 'Outage desk',
+  scenarios: 'Scenarios',
+  evaluation: 'Evaluation',
+};
 type Show = 'all' | Priority | 'unassigned';
 
 const STATUS: Record<Priority, string> = { act: 'Needs action', wait: 'Waiting', done: 'Handled' };
@@ -44,7 +58,6 @@ const OWNERS = [
   'Meter services',
   'Revenue protection',
 ];
-const MAP_COLOR: Record<Priority, string> = { act: '#f44e1a', wait: '#1a2e61', done: '#a39b8f' };
 
 interface Props {
   meters: Meter[];
@@ -65,16 +78,14 @@ const evidenceOf = (i: Incident): Evidence =>
 
 function assessment(i: Incident, ev: Evidence): string {
   if (i.confidence < 0.6) return 'Cause undetermined';
-  const sure = i.confidence >= 0.9;
+  // A high engine score is still not field confirmation, so these stay hedged.
   switch (i.cause) {
     case 'POWER':
-      return sure ? 'Power outage' : 'Suspected power fault';
+      return 'Suspected power fault';
     case 'NETWORK':
       return (ev.get('Outage API') ?? '').startsWith('outage listed')
         ? 'Reported network outage'
-        : sure
-          ? 'Network outage'
-          : 'Suspected network outage';
+        : 'Suspected network outage';
     case 'METER_FAULT':
       return i.meterCount === 1 ? 'Isolated meter offline' : 'Suspected meter faults';
     default:
@@ -82,10 +93,13 @@ function assessment(i: Incident, ev: Evidence): string {
   }
 }
 
-function where(i: Incident): string {
+function assets(i: Incident): string {
   const t = i.transformerIds;
-  const ts = t.length <= 2 ? t.join(', ') : `${t[0]} and ${t.length - 1} more`;
-  return `${i.suburb} · ${ts}`;
+  return t.length <= 2 ? t.join(', ') : `${t[0]} and ${t.length - 1} more`;
+}
+
+function where(i: Incident): string {
+  return `${i.suburb} · ${assets(i)}`;
 }
 
 function statement(i: Incident, ev: Evidence): string {
@@ -174,7 +188,22 @@ function assetLine(i: Incident, ev: Evidence): [string, string] {
 
 export function ConceptPage(props: Props) {
   const { meters, incidents, isDone, live } = props;
-  const [workspace, setWorkspace] = useState<Workspace>('room');
+  const [workspace, setWorkspace] = useState<Workspace>(() => {
+    const w = new URLSearchParams(window.location.search).get('workspace') as Workspace | null;
+    return w && WORKSPACES.includes(w) ? w : 'room';
+  });
+  // Keep the address in step with the tab, so refresh and Back land on the same workspace.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (workspace !== 'room') params.set('workspace', workspace);
+    else params.delete('workspace');
+    params.delete('concept'); // old links; the main screens no longer need it
+    const query = params.toString().replace(/=(&|$)/g, '$1');
+    const next = query ? `?${query}` : '';
+    if (next !== window.location.search) {
+      window.history.replaceState(null, '', `${window.location.pathname}${next}`);
+    }
+  }, [workspace]);
   const [picked, setPicked] = useState<string | undefined>();
   const [opened, setOpened] = useState<string | undefined>();
   const [query, setQuery] = useState('');
@@ -199,8 +228,8 @@ export function ConceptPage(props: Props) {
     const onKey = (e: globalThis.KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === 'INPUT' || tag === 'SELECT') return;
-      if (e.key === '1') setWorkspace('room');
-      if (e.key === '2') setWorkspace('desk');
+      const w = TABS[Number(e.key) - 1];
+      if (w) setWorkspace(w);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -236,6 +265,8 @@ export function ConceptPage(props: Props) {
   const affected = shown.reduce((n, i) => n + i.meterCount, 0);
   const needAction = shown.filter((i) => priorityOf(i) === 'act').length;
   const unassigned = shown.filter((i) => ownerOf(i) === 'Unassigned').length;
+  // Expected saving against today's rule, from the engine's own cost model for the shown incidents.
+  const saving = shown.reduce((n, i) => n + savedDollars(i), 0);
 
   let lastChange = '';
   for (const i of incidents) {
@@ -260,12 +291,12 @@ export function ConceptPage(props: Props) {
   return (
     <div className="cx">
       <header className="cx-top">
-        <div className="cx-brand">
-          <img src="/brand/telstra-logo.png" alt="Telstra" />
+        <a className="cx-brand" href="/" aria-label="4 Pillars home">
+          <img src="/brand/telstra-logo.png" alt="" />
           <b>4 Pillars</b>
-        </div>
+        </a>
         <nav className="cx-tabs" aria-label="Workspace">
-          {(['room', 'desk'] as Workspace[]).map((w) => (
+          {TABS.map((w) => (
             <button
               key={w}
               type="button"
@@ -275,114 +306,120 @@ export function ConceptPage(props: Props) {
                 if (w === 'desk') setOpened(undefined);
               }}
             >
-              {w === 'room' ? 'Control room' : 'Outage desk'}
+              {TAB_NAME[w]}
             </button>
           ))}
         </nav>
-        <a className="cx-toplink" href="?story">
-          Story view
-        </a>
+        <DemoMenu onOpenScenarios={() => setWorkspace('scenarios')} />
       </header>
 
-      <section className="cx-head">
-        <div>
-          <h1>{workspace === 'room' ? 'Control room' : 'Outage desk'}</h1>
-          <p>Melbourne north · {count(meters.length)} smart meters</p>
-        </div>
-        <div className={`cx-prov${live ? '' : ' is-down'}`}>
-          <b>
-            <i aria-hidden="true" />
-            {live ? 'Live data' : 'Not live'}
-          </b>
-          <span>
-            Simulated meters (digital twin)
-            {lastChange ? ` · last change ${clockSeconds(lastChange)} AEDT` : ''}
-          </span>
-        </div>
-      </section>
+      {/* An open report takes the whole screen: the desk heading and filters step aside. */}
+      {(workspace === 'room' || (workspace === 'desk' && !openedIncident)) && (
+        <>
+          <section className="cx-head">
+            <div>
+              <h1>{TAB_NAME[workspace]}</h1>
+              <p>
+                Why did the meters go silent: power, network, a faulty meter or tampering? Demo
+                area: Melbourne north · {count(meters.length)} smart meters
+              </p>
+            </div>
+            <div className={`cx-prov${live ? '' : ' is-down'}`}>
+              <b>
+                <i aria-hidden="true" />
+                {live ? 'Live data' : 'Not live'}
+              </b>
+              <span>
+                Simulated meters (digital twin)
+                {lastChange ? ` · last change ${clockSeconds(lastChange)} AEDT` : ''}
+              </span>
+            </div>
+          </section>
 
-      <section className="cx-filter" aria-label="Filter">
-        <input
-          className="cx-search"
-          type="search"
-          placeholder="Find an incident, suburb, transformer or meter"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <label className="cx-show">
-          Show
-          <select value={show} onChange={(e) => setShow(e.target.value as Show)}>
-            <option value="all">All incidents</option>
-            <option value="act">Needs action</option>
-            <option value="wait">Waiting</option>
-            <option value="done">Handled</option>
-            <option value="unassigned">Unassigned</option>
-          </select>
-        </label>
-        <p className="cx-sum">
-          <b>{shown.length}</b> {shown.length === 1 ? 'incident' : 'incidents'} shown ·{' '}
-          <b>{count(affected)}</b> affected meters · <b>{needAction}</b> need action ·{' '}
-          <b>{unassigned}</b> unassigned
-        </p>
-      </section>
+          <section className="cx-filter" aria-label="Filter">
+            <input
+              className="cx-search"
+              type="search"
+              aria-label="Search incidents"
+              placeholder="Incident, transformer, meter or suburb"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <label className="cx-show">
+              Show
+              <select value={show} onChange={(e) => setShow(e.target.value as Show)}>
+                <option value="all">All incidents</option>
+                <option value="act">Needs action</option>
+                <option value="wait">Waiting</option>
+                <option value="done">Handled</option>
+                <option value="unassigned">Unassigned</option>
+              </select>
+            </label>
+            <p className="cx-sum">
+              <b>{shown.length}</b> {shown.length === 1 ? 'incident' : 'incidents'} shown ·{' '}
+              <b>{count(affected)}</b> affected meters · <b>{needAction}</b> need action ·{' '}
+              <b>{unassigned}</b> unassigned
+              {saving > 0 && (
+                <>
+                  {' '}
+                  · <b>{dollars(saving)}</b> expected saving vs the 15-minute rule{' '}
+                  <ProofNote onOpenEvaluation={() => setWorkspace('evaluation')} />
+                </>
+              )}
+            </p>
+          </section>
+        </>
+      )}
 
-      {workspace === 'room' ? (
+      {/* The proof and the demo controls, as full pages inside the same frame. */}
+      {workspace === 'scenarios' ? (
+        <div className="cx-page">
+          <BackLink onBack={() => setWorkspace('room')} />
+          <ScenariosPage incidents={incidents} onOpenIncident={openStory} />
+        </div>
+      ) : workspace === 'evaluation' ? (
+        <div className="cx-page">
+          <BackLink onBack={() => setWorkspace('room')} />
+          <EvaluationPage />
+        </div>
+      ) : workspace === 'room' ? (
         <div className="cx-room">
-          <aside className="cx-queue" aria-label="Incident queue">
-            <h2 className="cx-pane">Incident queue</h2>
-            <ol>
-              {shown.map((i) => (
-                <li key={i.incidentId}>
-                  <button
-                    type="button"
-                    className={`cx-q${i === selected ? ' is-on' : ''}`}
-                    aria-label={`${assessment(i, evidenceOf(i))}, ${where(i)}, ${i.meterCount} ${i.meterCount === 1 ? 'meter' : 'meters'}, ${STATUS[priorityOf(i)]}`}
-                    aria-current={i === selected ? 'true' : undefined}
-                    onClick={() => setPicked(i.incidentId)}
-                  >
-                    <span className="cx-q__row cx-mono cx-dim">
-                      <span>{i.incidentId.toUpperCase()}</span>
-                      <span>{clockTime(i.openedAt)}</span>
-                    </span>
-                    <span className="cx-q__title">{assessment(i, evidenceOf(i))}</span>
-                    <span className="cx-dim">{where(i)}</span>
-                    <span className="cx-q__row">
-                      <span>
-                        {count(i.meterCount)} {i.meterCount === 1 ? 'meter' : 'meters'}
-                      </span>
-                      <Status p={priorityOf(i)} />
-                    </span>
-                  </button>
-                </li>
-              ))}
-              {shown.length === 0 && <li className="cx-empty">No incidents match.</li>}
-            </ol>
-          </aside>
-
           <section className="cx-centre">
             <div className="cx-mapwrap">
-              <h2 className="cx-pane">Incident locations</h2>
+              <h2 className="cx-pane">
+                Incident locations{' '}
+                <span className="cx-dim">Circles cover each incident's silent meters</span>
+              </h2>
               <div className="cx-map">
                 <MeterMap
                   meters={meters}
                   incidents={shown}
                   selectedId={selected?.incidentId}
                   onSelect={setPicked}
-                  colorOf={(i) => MAP_COLOR[priorityOf(i)]}
-                  labelOf={(i) => i.transformerIds.join(', ')}
+                  colorOf={(i) => TELSTRA_CAUSE_COLOR[i.cause]}
                   quietMeters
                   scale
+                  fitIncidents
                 />
               </div>
-              <p className="cx-caption">
-                Each circle covers an incident's silent meters; the label is its transformer.
-              </p>
+              <ul className="cx-legend" aria-label="Map key">
+                {(['POWER', 'NETWORK', 'METER_FAULT', 'TAMPER'] as Cause[]).map((c) => (
+                  <li key={c}>
+                    <CauseMark cause={c} color={TELSTRA_CAUSE_COLOR[c]} /> {CAUSE_STYLE[c].label}
+                  </li>
+                ))}
+                <li>
+                  <i className="cx-legend__dot" style={{ background: ONLINE_COLOR }} /> Reporting
+                  normally
+                </li>
+              </ul>
             </div>
             <EventLog
               shown={shown}
               closed={props.closed}
               selectedId={selected?.incidentId}
               onSelect={setPicked}
+              onOpenReport={openStory}
             />
           </section>
 
@@ -400,7 +437,9 @@ export function ConceptPage(props: Props) {
               />
             ) : (
               <p className="cx-empty">
-                All {count(meters.length)} meters are reporting. Nothing needs attention.
+                {incidents.length === 0
+                  ? 'No open incidents in this feed.'
+                  : 'No incidents match this filter.'}
               </p>
             )}
           </aside>
@@ -425,61 +464,81 @@ export function ConceptPage(props: Props) {
         </div>
       ) : (
         <div className="cx-deskwrap">
-          <table className="cx-table">
+          <table className="cx-table cx-table--desk">
             <thead>
               <tr>
                 <th>Incident</th>
                 <th>Assessment</th>
-                <th className="cx-num">Sure</th>
+                <th className="cx-num">Engine score</th>
                 <th className="cx-num">Meters</th>
-                <th>Status</th>
                 <th>Owner</th>
                 <th>
-                  <span className="cx-sr">Open</span>
+                  <span className="cx-sr">Open report</span>
                 </th>
               </tr>
             </thead>
-            <tbody>
-              {shown.map((i) => (
-                <tr key={i.incidentId}>
-                  <td>
-                    <span className="cx-mono">{i.incidentId.toUpperCase()}</span>
-                    <small>{where(i)}</small>
-                  </td>
-                  <td>
-                    <span className="cx-assess">
-                      <CauseMark cause={i.cause} color="#131a35" />
-                      {assessment(i, evidenceOf(i))}
-                    </span>
-                  </td>
-                  <td className="cx-num cx-mono">{Math.round(i.confidence * 100)}%</td>
-                  <td className="cx-num cx-mono">{count(i.meterCount)}</td>
-                  <td>
-                    <Status p={priorityOf(i)} />
-                  </td>
-                  <td>{ownerOf(i)}</td>
-                  <td className="cx-num">
-                    <button
-                      type="button"
-                      className="cx-btn"
-                      aria-label={`Open ${i.incidentId.toUpperCase()}`}
+            {(['act', 'wait', 'done'] as Priority[]).map((p) => {
+              const group = shown.filter((i) => priorityOf(i) === p);
+              if (group.length === 0) return null;
+              return (
+                <tbody key={p}>
+                  <tr className="cx-group">
+                    <th colSpan={6} scope="colgroup">
+                      <Status p={p} /> <span className="cx-dim">{group.length}</span>
+                    </th>
+                  </tr>
+                  {group.map((i) => (
+                    <tr
+                      key={i.incidentId}
+                      className="cx-row"
                       onClick={() => openStory(i.incidentId)}
                     >
-                      Open
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {shown.length === 0 && (
+                      <td>
+                        <button
+                          type="button"
+                          className="cx-rowlink cx-mono"
+                          aria-label={`Open the report for ${i.incidentId.toUpperCase()}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openStory(i.incidentId);
+                          }}
+                        >
+                          {i.incidentId.toUpperCase()}
+                        </button>
+                        <small>{where(i)}</small>
+                      </td>
+                      <td>
+                        <span className="cx-assess">
+                          <CauseMark cause={i.cause} color="#131a35" />
+                          {assessment(i, evidenceOf(i))}
+                        </span>
+                      </td>
+                      <td className="cx-num cx-mono">{Math.round(i.confidence * 100)}%</td>
+                      <td className="cx-num cx-mono">{count(i.meterCount)}</td>
+                      <td className={ownerOf(i) === 'Unassigned' ? 'cx-dim' : undefined}>
+                        {ownerOf(i)}
+                      </td>
+                      <td className="cx-num">
+                        <svg className="cx-chev cx-row__chev" viewBox="0 0 7 12" aria-hidden="true">
+                          <path d="M1 1l5 5-5 5" />
+                        </svg>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              );
+            })}
+            {shown.length === 0 && (
+              <tbody>
                 <tr>
-                  <td colSpan={7} className="cx-empty">
+                  <td colSpan={6} className="cx-empty">
                     {incidents.length === 0
-                      ? `All ${count(meters.length)} meters are reporting. Nothing needs attention.`
-                      : 'No incidents match.'}
+                      ? 'No open incidents in this feed.'
+                      : 'No incidents match this filter.'}
                   </td>
                 </tr>
-              )}
-            </tbody>
+              </tbody>
+            )}
           </table>
         </div>
       )}
@@ -510,6 +569,7 @@ function EventLog(props: {
   closed: ClosedIncident[];
   selectedId?: string;
   onSelect: (id: string) => void;
+  onOpenReport: (id: string) => void;
 }) {
   const [all, setAll] = useState(false);
   const rows: LogRow[] = [];
@@ -525,7 +585,7 @@ function EventLog(props: {
       at: i.updatedAt,
       id: i.incidentId,
       source: 'Engine',
-      text: `${assessment(i, evidenceOf(i))}, ${Math.round(i.confidence * 100)}% sure: ${ACTION_TEXT[i.action].button.toLowerCase()}.`,
+      text: `${assessment(i, evidenceOf(i))}, engine score ${Math.round(i.confidence * 100)}%: ${ACTION_TEXT[i.action].button.toLowerCase()}.`,
     });
   }
   for (const c of props.closed) {
@@ -570,7 +630,14 @@ function EventLog(props: {
                       {r.id.toUpperCase()}
                     </button>
                   ) : (
-                    <span className="cx-mono cx-dim">{r.id.toUpperCase()}</span>
+                    <button
+                      type="button"
+                      className="cx-link"
+                      title="Open this closed incident's report"
+                      onClick={() => props.onOpenReport(r.id)}
+                    >
+                      {r.id.toUpperCase()}
+                    </button>
                   )}
                 </td>
                 <td>
@@ -678,7 +745,7 @@ function Detail(props: {
         <p className="cx-d__rec">{actionSentence(i)}</p>
         <p className="cx-dim cx-small">
           {review
-            ? `Only ${Math.round(i.confidence * 100)}% sure, below the 60% needed to act alone.`
+            ? `Engine score ${Math.round(i.confidence * 100)}%, below the 60% needed to act alone.`
             : held
               ? `Holding. Rechecks at ${clockWithZone(recheckAt(i))}.`
               : `Expected extra cost ${dollars(choice.cost)}. The next best option (${humanise(choice.runnerUp)}) would cost about ${dollars(choice.runnerUpCost)}.`}
@@ -691,6 +758,11 @@ function Detail(props: {
             disabled={priority === 'done'}
           >
             {priority === 'done' ? props.doneText : ACTION_TEXT[i.action].button}
+            {priority !== 'done' && (
+              <svg className="cx-chev" viewBox="0 0 7 12" aria-hidden="true">
+                <path d="M1 1l5 5-5 5" />
+              </svg>
+            )}
           </button>
           <button type="button" className="cx-btn" onClick={props.onOpenStory}>
             How it decided
@@ -727,5 +799,17 @@ function Detail(props: {
         </p>
       </section>
     </div>
+  );
+}
+
+/** Back to the operator's screens from the full Scenarios or Evaluation page. */
+function BackLink({ onBack }: { onBack: () => void }) {
+  return (
+    <button type="button" className="cx-back" onClick={onBack}>
+      <svg className="cx-chev cx-chev--back" viewBox="0 0 7 12" aria-hidden="true">
+        <path d="M6 1 1 6l5 5" />
+      </svg>
+      Control room
+    </button>
   );
 }

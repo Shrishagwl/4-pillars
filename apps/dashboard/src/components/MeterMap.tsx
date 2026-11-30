@@ -36,6 +36,8 @@ interface Props {
   quietMeters?: boolean;
   /** Show a metric scale bar. */
   scale?: boolean;
+  /** Frame the incidents rather than the whole meter area (falls back to the area when there are none). */
+  fitIncidents?: boolean;
 }
 
 interface Cluster {
@@ -60,17 +62,28 @@ export function MeterMap(props: Props) {
   );
 
   const focus = clusters.find((c) => c.incident.incidentId === focusId);
-  const area = useMemo(() => boundsOfMeters(meters), [meters]);
+  const meterArea = useMemo(() => boundsOfMeters(meters), [meters]);
+  const incidentArea = useMemo(
+    () => (props.fitIncidents ? boundsOfClusters(clusters) : null),
+    [props.fitIncidents, clusters],
+  );
+  const area = incidentArea ?? meterArea;
   const bounds = focus ? boundsAround(focus) : (area ?? MAP_BOUNDS);
+  const fit = props.fitIncidents ? INCIDENT_FIT : AREA_FIT;
+  // Re-frame when the set of incidents changes, not when a circle grows by a few metres.
+  const refitKey = incidentArea
+    ? clusters
+        .map((c) => c.incident.incidentId)
+        .sort()
+        .join(',')
+    : undefined;
   const isMini = focus !== undefined;
 
   return (
     <MapContainer
       className="meter-map"
       bounds={bounds}
-      boundsOptions={
-        isMini ? { padding: [24, 24] } : { paddingTopLeft: [8, 64], paddingBottomRight: [8, 8] } // room for the header chip
-      }
+      boundsOptions={isMini ? { padding: [24, 24] } : fit}
       preferCanvas
       zoomSnap={0.25}
       zoomControl={!isMini}
@@ -82,7 +95,7 @@ export function MeterMap(props: Props) {
     >
       <TileLayer url={TILES} attribution={ATTRIBUTION} />
       {!isMini && <WheelZoomAfterClick />}
-      {!isMini && area && <FitToArea area={area} />}
+      {!isMini && area && <FitToArea area={area} fit={fit} refitKey={refitKey} />}
       {props.scale && <ScaleControl position="bottomright" imperial={false} />}
 
       {/* Incident areas first, so the meter dots are drawn on top of them. */}
@@ -134,6 +147,7 @@ export function MeterMap(props: Props) {
               cluster.incident,
               cluster.incident.incidentId === selectedId,
               labelOf?.(cluster.incident),
+              colorOf?.(cluster.incident), // the shape takes the circle's colour when one is set
             )}
             eventHandlers={{ click: () => onSelect?.(cluster.incident.incidentId) }}
           />
@@ -143,6 +157,38 @@ export function MeterMap(props: Props) {
 }
 
 type Box = [[number, number], [number, number]];
+
+// Whole area: room for a header chip. Incidents: room for the title chip and the key, and never
+// past street level when there is only one small incident.
+const AREA_FIT: L.FitBoundsOptions = { paddingTopLeft: [8, 64], paddingBottomRight: [8, 8] };
+const INCIDENT_FIT: L.FitBoundsOptions = {
+  paddingTopLeft: [8, 60],
+  paddingBottomRight: [8, 16],
+  maxZoom: 15,
+};
+
+/** The box around every incident circle, edge to edge, or null when there are none. */
+function boundsOfClusters(clusters: Cluster[]): Box | null {
+  if (clusters.length === 0) return null;
+  let south = 90;
+  let west = 180;
+  let north = -90;
+  let east = -180;
+  for (const c of clusters) {
+    const dLat = c.radiusM / M_PER_DEG_LAT;
+    const dLon = c.radiusM / (M_PER_DEG_LAT * Math.cos((c.center[0] * Math.PI) / 180));
+    const lo = [c.center[0] - dLat, c.center[1] - dLon];
+    const hi = [c.center[0] + dLat, c.center[1] + dLon];
+    south = Math.min(south, lo[0]);
+    west = Math.min(west, lo[1]);
+    north = Math.max(north, hi[0]);
+    east = Math.max(east, hi[1]);
+  }
+  return [
+    [south, west],
+    [north, east],
+  ];
+}
 
 /** The box around every meter with a location, or null before any have loaded. */
 function boundsOfMeters(meters: Meter[]): Box | null {
@@ -169,18 +215,28 @@ function boundsOfMeters(meters: Meter[]): Box | null {
  * Frame the area the meters are in, so a new area (say Frankston) shows up without a code change.
  * Only when the area itself changes, not on every update, or it would undo the operator's zoom.
  */
-function FitToArea({ area }: { area: Box }) {
+function FitToArea({
+  area,
+  fit,
+  refitKey,
+}: {
+  area: Box;
+  fit: L.FitBoundsOptions;
+  refitKey?: string;
+}) {
   const map = useMap();
   const fitted = useRef('');
   useEffect(() => {
-    const key = area
-      .flat()
-      .map((n) => n.toFixed(3))
-      .join(',');
+    const key =
+      refitKey ??
+      area
+        .flat()
+        .map((n) => n.toFixed(3))
+        .join(',');
     if (key === fitted.current) return;
     fitted.current = key;
-    map.fitBounds(area, { paddingTopLeft: [8, 64], paddingBottomRight: [8, 8], animate: false });
-  }, [map, area]);
+    map.fitBounds(area, { ...fit, animate: false });
+  }, [map, area, fit, refitKey]);
   return null;
 }
 
@@ -249,11 +305,16 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-function labelIcon(incident: Incident, selected: boolean, label?: string): L.DivIcon {
+function labelIcon(
+  incident: Incident,
+  selected: boolean,
+  label?: string,
+  color?: string,
+): L.DivIcon {
   const text = escapeHtml(label ?? `${incident.suburb} · ${incident.meterCount}`);
   return L.divIcon({
     className: 'map-label-anchor',
     iconSize: [0, 0],
-    html: `<span class="map-label${selected ? ' map-label--selected' : ''}">${causeMarkSvg(incident.cause)}${text}</span>`,
+    html: `<span class="map-label${selected ? ' map-label--selected' : ''}">${causeMarkSvg(incident.cause, 10, color)}${text}</span>`,
   });
 }
