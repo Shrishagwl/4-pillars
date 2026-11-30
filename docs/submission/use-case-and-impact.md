@@ -40,20 +40,20 @@ building it, with 95% bootstrap ranges (`eval/results/holdout.md`):
 
 | | Send someone to every silent meter | Our first version (rules) | **4 Pillars (final)** |
 |---|---|---|---|
-| Right cause | 25% | 78-79% | **97-99%** |
-| Every fault type at least | - | 43% (tampers) | **94% (network)** |
-| Avoidable cost per incident | $2,864-3,038 | $115-123 | **$63-75** |
+| Right cause | 25% | 79% | **99%** |
+| Every fault type at least | - | 43% (tampers) | **96% (tampers)** |
+| Avoidable cost per incident | $2,864-3,038 | $110-116 | **$55-62** |
 | Wasted visits per incident | about 3.6 | 0.0 (sent to manual review) | **0.1** |
-| Power cuts identified as power cuts | never (sends technicians after ~18 min) | 98% | **100%, median 30 s** |
+| Power cuts identified as power cuts | never (sends technicians after ~18 min) | 100% | **100%, median 30 s** |
 
-- **97% less avoidable cost** than sending someone to every silent meter, and about 40% less
-  than our own first version while getting far more right.
+- **About 98% less avoidable cost** than sending someone to every silent meter, and about half
+  of our own first version's while getting far more right.
 - **Power cuts are called in a median of 30 seconds.** The 15-minute rule never recognises a
   power cut at all; it just starts sending technicians to individual meters after about 18
   minutes.
 - **Calibrated confidence:** when the engine says it's over 90% sure, it was right 100% of the
-  time on held-out runs, and the few verdicts under 70% were mostly wrong, which is exactly when
-  it hands over to a human.
+  time on held-out runs. Below 60% it hands over to a human; on the held-out runs only one
+  verdict in 2,400 was under 70%.
 - We tested what breaks it: two faults at once next to each other, a power cut inside a network
   outage, a five-transformer outage, tampering on a noisy day, duplicated and shuffled events.
   It got every fault right in all of them (`eval/tests/test_stress.py`).
@@ -69,7 +69,7 @@ The per-incident numbers above are measured. The yearly figure below is an **ill
 an assumed volume**, not a forecast:
 
 - If one distributor's outage desk handled 100 silent-meter incidents a month, the gap between
-  "send someone every time" (~$2,950) and 4 Pillars (~$70) is about **$290,000 a month in avoided
+  "send someone every time" (~$2,950) and 4 Pillars (~$60) is about **$290,000 a month in avoided
   wasted visits and delay**, before counting faster restoration for customers.
 
 ## Limits we're upfront about

@@ -89,8 +89,8 @@ export function EvaluationPage() {
         >
           <p className="muted small chart-card__note">
             Above the line means the engine was right more often than it said. Its "about 78% sure"
-            verdicts were right 97% of the time, so it is a little under-confident there. The 12
-            verdicts under 70% sure were mostly wrong, which is what low confidence should mean.
+            verdicts were right 96% of the time, so it is a little under-confident there. Only one
+            verdict out of 2,400 was under 70% sure.
           </p>
           <table className="eval-table eval-table--compact">
             <thead>
