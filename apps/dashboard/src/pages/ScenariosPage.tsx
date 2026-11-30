@@ -14,7 +14,7 @@ import {
 } from '../data/twin.ts';
 import type { Incident } from '../types.ts';
 import { CAUSE_STYLE } from '../utils/causes.ts';
-import { count, percent } from '../utils/format.ts';
+import { confidence, count } from '../utils/format.ts';
 
 interface Props {
   incidents: Incident[];
@@ -191,7 +191,7 @@ function RunStatus(props: {
           <dd>
             {found ? (
               <>
-                {CAUSE_STYLE[found.cause].label}, {percent(found.confidence)}{' '}
+                {CAUSE_STYLE[found.cause].label}, {confidence(found.confidence)}{' '}
                 {found.cause === truth.cause ? (
                   <span className="run-match run-match--yes">
                     <Icon name="check" /> matches
