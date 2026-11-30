@@ -2,7 +2,8 @@
 
 The question: is the engine's confidence honest? Every model is tested on the same development
 seeds twice, once with the twin's default settings (clean) and once with messy runs (see
-sim.py), so a model that only looks good on the data it was trained like is easy to spot.
+sim.py), so a model that only looks good on the data it was trained like is easy to spot. A
+third test set adds look-alikes (stress test, never trained on).
 
 Columns:
   accuracy      final verdict right
@@ -23,6 +24,9 @@ from .training import train_v3, train_v4, v3_system, v4_system
 
 CLEAN = SimSettings()
 MESSY = SimSettings(messy=True)
+# Stress test: messy runs plus look-alikes (a network outage that looks like a power cut, and so
+# on). Only tested on, never trained on; see sim.py.
+STRESS = SimSettings(messy=True, lookalikes=True)
 
 
 def calibration_error(outcomes) -> float:
@@ -38,7 +42,11 @@ def compare(seeds: Iterable[int]) -> list[dict]:
         systems.append(v3_system(train_v3(settings), name=f"v3 NB, trained {trained_on}"))
         systems.append(v4_system(train_v4(settings), name=f"v4 LR, trained {trained_on}"))
     rows = []
-    for tested_on, settings in (("clean", CLEAN), ("messy", MESSY)):
+    for tested_on, settings in (
+        ("clean", CLEAN),
+        ("messy", MESSY),
+        ("messy + look-alikes", STRESS),
+    ):
         outcomes = run_batch(systems, seeds=seeds, settings=settings)
         for system in systems:
             mine = [o for o in outcomes if o.system == system.name]

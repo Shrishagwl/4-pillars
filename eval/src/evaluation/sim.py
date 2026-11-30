@@ -22,18 +22,30 @@ that the causes never overlap and ends up near 100% sure of everything. In a mes
 seed draws its own knobs from wide ranges (`MESSY_RANGES`): weak or strong last gasps, small
 or big network outages that spread slowly or fast, outages Telstra lists late or not at all,
 quiet or very noisy days. On top of that some LoC reports are lost and event times are off by
-a few seconds. The twin itself is unchanged; this only changes how the eval drives it.
+a few seconds.
+
+`SimSettings(messy=True, lookalikes=True)` adds look-alikes (`CONFUSERS`), cases that look
+like another cause: a
+network outage where some meters send a last gasp anyway, a small cell outage lined up with one
+transformer, a power cut on one feeder (20-60% of the transformer), and reports with the wrong
+code family. Without them nothing in the twin looks like a power cut except a power cut, so a
+model can't learn any doubt about one. They are a stress test only: trained on them, v4 lost
+13 points on normal runs, and power cuts still read ~100%, because a burst of last gasps within
+30 s really only comes from losing power. The twin itself is unchanged; this only changes how
+the eval drives it.
 """
 
 import random
 from bisect import bisect_right
+from collections import Counter
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from functools import lru_cache
 
-from engine.contracts import Cause, MeterSilentEvent, reason_group
+from engine.contracts import Cause, MeterSilentEvent, ReasonGroup, reason_group
 from engine.topology import Meter, Topology
 from twin.clock import DEFAULT_START
+from twin.faults import last_gasp_code, timeout_code
 from twin.grid import build_twin
 from twin.run import RunResult, run_scenario
 from twin.scenario import Scenario, parse_scenario
@@ -77,8 +89,20 @@ class SimSettings:
     # Share of LoC reports that never arrive, and how far (seconds, either way) event times are off.
     lost_report_rate: float = 0.0
     time_jitter_s: float = 0.0
+    # Cases that look like another cause (all off by default; messy runs turn them on sometimes):
+    # share of a network outage's meters that send a last gasp anyway (0 = none)
+    network_last_gasp_share: float = 0.0
+    # the network outage only hits one transformer's meters (a small cell lined up with it)
+    network_one_transformer: bool = False
+    # share of a power cut's transformer that loses power (1 = all of it; less = one feeder)
+    power_share: float = 1.0
+    # chance each LoC report has the wrong code family (last gasp <-> timeout)
+    code_flip_rate: float = 0.0
     # Each seed draws its own knobs from MESSY_RANGES (see the top of the module).
     messy: bool = False
+    # With messy: also draw the look-alike cases (CONFUSERS). A stress test, not for training:
+    # trained on them, v4 lost 13 points on normal runs and power cuts still read ~100%.
+    lookalikes: bool = False
 
 
 # Wide ranges for messy runs. Each run draws one value per knob, uniformly.
@@ -98,6 +122,15 @@ MESSY_RANGES: dict[str, tuple[float, float]] = {
 }
 
 
+# How often a messy run gets each look-alike case. Without these nothing in the twin ever looks
+# like a power cut except a power cut, so every model was rightly ~100% sure of power cuts.
+CONFUSERS = {
+    "network_last_gasp": 0.3,  # a network outage where some meters send a last gasp anyway
+    "network_one_transformer": 0.25,  # a small cell outage lined up with one transformer
+    "partial_power": 0.3,  # one feeder or phase: only 20-60% of the transformer goes dark
+}
+
+
 def messy_settings(kind: str, seed: int, settings: SimSettings) -> SimSettings:
     """This run's own knobs, drawn from MESSY_RANGES. The same kind and seed always give the
     same draw, and it has its own random generator so nothing else shifts."""
@@ -105,8 +138,25 @@ def messy_settings(kind: str, seed: int, settings: SimSettings) -> SimSettings:
     draw = {name: rng.uniform(low, high) for name, (low, high) in MESSY_RANGES.items()}
     low = draw.pop("network_drop_low")
     high = min(1.0, low + rng.uniform(0.0, 0.3))
+    if not settings.lookalikes:
+        return replace(
+            settings, messy=False, network_drop_share=(round(low, 3), round(high, 3)), **draw
+        )
+    # The look-alike cases, each in some runs only (CONFUSERS).
+    draw["network_last_gasp_share"] = (
+        rng.uniform(0.1, 0.5) if rng.random() < CONFUSERS["network_last_gasp"] else 0.0
+    )
+    draw["network_one_transformer"] = rng.random() < CONFUSERS["network_one_transformer"]
+    draw["power_share"] = (
+        rng.uniform(0.2, 0.6) if rng.random() < CONFUSERS["partial_power"] else 1.0
+    )
+    draw["code_flip_rate"] = rng.uniform(0.0, 0.15)
     return replace(
-        settings, messy=False, network_drop_share=(round(low, 3), round(high, 3)), **draw
+        settings,
+        messy=False,
+        lookalikes=False,
+        network_drop_share=(round(low, 3), round(high, 3)),
+        **draw,
     )
 
 
@@ -242,7 +292,7 @@ def _to_run(
     # The twin's own generator is left alone; the extras below get their own.
     rng = random.Random(f"eval:{kind}:{seed}")
 
-    truth_ids = frozenset(incident.meter_ids)
+    reports, truth_ids = _look_alikes(kind, seed, settings, grid, result, incident.meter_ids)
     listings = [
         Listing(
             notice.suburb,
@@ -288,7 +338,7 @@ def _to_run(
     # Lost reports and clock jitter (messy runs only; both are 0 by default). Own generator.
     mess_rng = random.Random(f"mess:{kind}:{seed}")
     events = []
-    for i, report in enumerate(result.loc_reports):
+    for i, report in enumerate(reports):
         if settings.lost_report_rate and mess_rng.random() < settings.lost_report_rate:
             continue
         when = report.event_time
@@ -324,3 +374,53 @@ def _to_run(
         start=start,
         end=end,
     )
+
+
+def _look_alikes(kind, seed, settings, grid, result, meter_ids):
+    """Apply the look-alike cases (see CONFUSERS) to the twin's reports. Returns the reports and
+    the meters that are really part of the fault. Its own random generator, so with every case
+    off the run is exactly what it was before."""
+    rng = random.Random(f"lookalike:{kind}:{seed}")
+    by_id = {m.meter_id: m for m in grid.meters}
+    truth = set(meter_ids)
+    reports = list(result.loc_reports)
+
+    # Narrow the fault down: a cell lined up with one transformer, or one feeder of a transformer.
+    keep = truth
+    if kind == "network" and settings.network_one_transformer and truth:
+        per = Counter(by_id[m].transformer_id for m in truth)
+        transformer = max(sorted(per), key=per.get)
+        keep = {m for m in truth if by_id[m].transformer_id == transformer}
+    elif kind == "power" and settings.power_share < 1.0 and truth:
+        ordered = sorted(truth)
+        keep = set(rng.sample(ordered, max(1, round(settings.power_share * len(ordered)))))
+    if keep != truth:
+        dropped = {by_id[m].msisdn for m in truth - keep}
+        reports = [r for r in reports if r.msisdn not in dropped]
+        truth = keep
+
+    # A network outage where some meters send a last gasp anyway.
+    if kind == "network" and settings.network_last_gasp_share:
+        gasping = {
+            by_id[m].msisdn
+            for m in sorted(truth)
+            if rng.random() < settings.network_last_gasp_share
+        }
+        reports = [
+            replace(r, reason_code=last_gasp_code(r.msisdn)) if r.msisdn in gasping else r
+            for r in reports
+        ]
+
+    # Wrong code family now and then, in every kind of run.
+    if settings.code_flip_rate:
+        flipped = []
+        for r in reports:
+            if rng.random() < settings.code_flip_rate:
+                group = reason_group(r.reason_code)
+                if group is ReasonGroup.DETACHED:
+                    r = replace(r, reason_code=timeout_code(r.msisdn))
+                elif group is ReasonGroup.DETECTION_TIMEOUT:
+                    r = replace(r, reason_code=last_gasp_code(r.msisdn))
+            flipped.append(r)
+        reports = flipped
+    return reports, frozenset(truth)
