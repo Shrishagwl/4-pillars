@@ -1,17 +1,17 @@
 /*
  * Incident report, opened from the dashboard and shown full screen. Telstra colours: white
- * surface, Earth 80 headline as the orange accent, deep blue #1b2e5f for the main action, pale
- * blue #f1f5ff for quiet fills, skin #f5ede3 for today's rule against 4 Pillars.
+ * surface, Earth 80 headline as the orange accent, deep blue #1a2e61 for the main action, pale
+ * blue #d8f0fe for quiet fills, skin #f5ede2 for today's rule against 4 Pillars.
  */
 
 .st {
   --ink: #131a35;
-  --ink-3: #4a4d55;
-  --blue: #1b2e5f; /* Telstra deep blue */
-  --sky-80: #1b2e5f;
-  --sky-20: #f1f5ff; /* Telstra pale blue */
+  --ink-3: #1a2e61; /* Sky 80 */
+  --blue: #1a2e61; /* Telstra deep blue */
+  --sky-80: #1a2e61;
+  --sky-20: #d8f0fe; /* Telstra pale blue */
   --earth: #f44e1a;
-  --card-line: rgb(5 5 5 / 0.1); /* telstra.com "borderSubtle" */
+  --card-line: #d4cdc3; /* Sand 60 */
   --line: rgb(19 26 53 / 0.1);
   --text:
     "Telstra Text Variable", "Telstra Text", "IBM Plex Sans Variable", "Helvetica Neue", Helvetica,
@@ -291,7 +291,7 @@
   margin: 0 40px;
   padding: 18px 28px;
   border-radius: 16px;
-  background: #f5ede3; /* skin: the one warm panel */
+  background: #f5ede2; /* skin: the one warm panel */
   color: var(--ink);
 }
 

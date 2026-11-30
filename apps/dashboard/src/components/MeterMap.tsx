@@ -38,6 +38,8 @@ interface Props {
   scale?: boolean;
   /** Frame the incidents rather than the whole meter area (falls back to the area when there are none). */
   fitIncidents?: boolean;
+  /** Colour of meters reporting normally; grey by default. */
+  normalColor?: string;
 }
 
 interface Cluster {
@@ -130,7 +132,7 @@ export function MeterMap(props: Props) {
             interactive={false}
             pathOptions={{
               stroke: false,
-              fillColor: incident ? paint(incident) : ONLINE_COLOR,
+              fillColor: incident ? paint(incident) : (props.normalColor ?? ONLINE_COLOR),
               fillOpacity: incident ? 0.95 : props.quietMeters ? 0.18 : 0.55,
             }}
           />

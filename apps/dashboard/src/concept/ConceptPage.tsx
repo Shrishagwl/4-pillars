@@ -25,9 +25,9 @@ import {
   actionSentence,
   CAUSE_STYLE,
   humanise,
-  ONLINE_COLOR,
   recheckAt,
   TELSTRA_CAUSE_COLOR,
+  TELSTRA_NORMAL_COLOR,
 } from '../utils/causes.ts';
 import { chooseAction, savedDollars } from '../utils/costs.ts';
 import { clockSeconds, clockWithZone, count, dollars, splitEvidence } from '../utils/format.ts';
@@ -400,6 +400,7 @@ export function ConceptPage(props: Props) {
                   quietMeters
                   scale
                   fitIncidents
+                  normalColor={TELSTRA_NORMAL_COLOR}
                 />
               </div>
               <ul className="cx-legend" aria-label="Map key">
@@ -409,8 +410,11 @@ export function ConceptPage(props: Props) {
                   </li>
                 ))}
                 <li>
-                  <i className="cx-legend__dot" style={{ background: ONLINE_COLOR }} /> Reporting
-                  normally
+                  <i
+                    className="cx-legend__dot"
+                    style={{ background: TELSTRA_NORMAL_COLOR, opacity: 0.35 }}
+                  />{' '}
+                  Reporting normally
                 </li>
               </ul>
             </div>

@@ -47,15 +47,19 @@ export const CAUSE_STYLE: Record<Cause, CauseStyle> = {
 export const ONLINE_COLOR = '#a0a0a0';
 
 /**
- * Cause colours for the 4 Pillars dashboard in Telstra's palette: Earth for power and Telstra
- * blue for the network. Telstra has no green or magenta, so meter fault and tamper keep theirs.
+ * Cause colours for the 4 Pillars dashboard: Earth 80 for power and Sky 60 for the network, from
+ * the Telstra Foundation palette. The palette has no green or magenta, so meter fault and tamper
+ * keep their own colours (the user's choice).
  */
 export const TELSTRA_CAUSE_COLOR: Record<Cause, string> = {
   POWER: '#f44e1a',
-  NETWORK: '#0e55f9',
+  NETWORK: '#0d54ff',
   METER_FAULT: CAUSE_STYLE.METER_FAULT.color,
   TAMPER: CAUSE_STYLE.TAMPER.color,
 };
+
+/** Meters reporting normally on the 4 Pillars maps: Sky 80, drawn faintly. */
+export const TELSTRA_NORMAL_COLOR = '#1a2e61';
 
 /** Shown instead of the cause when the engine wants a person to decide. */
 export const REVIEW_STYLE = { label: 'Needs review', color: '#da1e28', tint: '#fbe0e1' };
