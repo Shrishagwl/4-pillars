@@ -44,8 +44,8 @@ Used for small groups (up to 3 meters), where the hard cases are:
   location doesn't count.
 - Combined with a 15-minute hold for lone meters, this stopped almost all wasted visits to meters
   that drop out for a few minutes and come back.
-- **Evidence it matters:** without Location Verification accuracy drops from 98% to 88% and
-  avoidable cost goes up from $83 to $112 per run (`eval/results/ablations.md`).
+- **Evidence it matters:** without Location Verification accuracy drops from 98% to 89% and
+  avoidable cost goes up from $60 to $89 per run (`eval/results/ablations.md`).
 
 ## Putting them together (decision and action)
 

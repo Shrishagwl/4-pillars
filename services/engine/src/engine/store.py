@@ -9,6 +9,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from .contracts import MeterSilentEvent, Verdict, reason_group
+from .tracker import MERGED_REASON
 
 log = logging.getLogger(__name__)
 
@@ -200,7 +201,9 @@ class EngineStore:
         """The newest verdict of every open incident (and of incidents closed since a time),
         joined with the incident row: what the dashboard shows. `firstVerdictAt` is when the
         engine gave its first verdict, so first-quiet -> first-verdict doesn't grow later;
-        `firstActionAt` is its first verdict that wasn't "hold and recheck" (None until then)."""
+        `firstActionAt` is its first verdict that wasn't "hold and recheck" (None until then).
+        Incidents closed as merged into another one are left out: they were only the first few
+        drops of that one."""
         rows = (
             self._db()
             .execute(
@@ -215,9 +218,10 @@ class EngineStore:
                        AND a.action <> 'HOLD_AND_RECHECK') AS first_action_at,
                    i.close_reason
                FROM engine.incidents i JOIN engine.verdicts v USING (incident_id)
-               WHERE i.closed_at IS NULL OR i.closed_at >= %s
+               WHERE (i.closed_at IS NULL OR i.closed_at >= %s)
+                 AND i.close_reason IS DISTINCT FROM %s
                ORDER BY i.incident_id, v.id DESC""",
-                (include_closed_since or datetime.max.replace(tzinfo=None),),
+                (include_closed_since or datetime.max.replace(tzinfo=None), MERGED_REASON),
             )
             .fetchall()
         )

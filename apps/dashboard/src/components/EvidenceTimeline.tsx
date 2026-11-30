@@ -1,6 +1,7 @@
 import type { Incident } from '../types.ts';
 import { CAUSE_STYLE, humanise } from '../utils/causes.ts';
 import { splitEvidence } from '../utils/format.ts';
+import { FROM_TELSTRA } from './TelstraSignals.tsx';
 
 /**
  * "Why the engine thinks so" (task 6). The engine sends evidence as plain lines like
@@ -16,7 +17,12 @@ export function EvidenceTimeline({ incident }: { incident: Incident }) {
           const { label, detail } = splitEvidence(line);
           return (
             <li key={line} className="evidence__item">
-              <span className="evidence__label">{label}</span>
+              <span className="evidence__label">
+                {label}
+                {FROM_TELSTRA[label] && (
+                  <span className="evidence__api">Telstra {FROM_TELSTRA[label]}</span>
+                )}
+              </span>
               <span className="evidence__dot" style={{ background: dotColor(label, incident) }} />
               <span className="evidence__detail">{humanise(detail)}</span>
             </li>

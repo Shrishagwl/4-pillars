@@ -5,19 +5,22 @@ import { Icon } from '../components/Icon.tsx';
 import { KpiRow } from '../components/KpiRow.tsx';
 import { MeterMap } from '../components/MeterMap.tsx';
 import { OtherIncidents } from '../components/OtherIncidents.tsx';
+import { RecentlyClosed } from '../components/RecentlyClosed.tsx';
 import { VerdictCard } from '../components/VerdictCard.tsx';
-import { CONTROLS_AVAILABLE, isBusy, useTwinStatus } from '../data/twin.ts';
-import type { Incident, Meter } from '../types.ts';
+import { CONTROLS_AVAILABLE, isBusy, scenarioName, useTwinStatus } from '../data/twin.ts';
+import type { ClosedIncident, Incident, Meter } from '../types.ts';
 import { CAUSE_STYLE, CAUSES } from '../utils/causes.ts';
-import { clockWithZone, count } from '../utils/format.ts';
+import { areaName, clockWithZone, count } from '../utils/format.ts';
 
 interface Props {
   meters: Meter[];
   incidents: Incident[]; // everything, for the map and the numbers
+  closed: ClosedIncident[]; // closed in the last hour
   listed: Incident[]; // what matches the search box
   selected: Incident | undefined;
   now: number;
   isDone: (incidentId: string) => boolean;
+  doneText: (incident: Incident) => string;
   onSelect: (incidentId: string) => void;
   onAct: (incidentId: string) => void;
   onOpenDetails: (incidentId: string) => void;
@@ -41,31 +44,24 @@ export function OverviewPage(props: Props) {
         <div>
           <h1>Grid &amp; network triage</h1>
           <p className="muted">
-            {count(meters.length)} smart meters across Coburg and Brunswick ·{' '}
+            {count(meters.length)} smart meters across {areaName(meters)} ·{' '}
             {lastUpdate
-              ? `updated ${clockWithZone(lastUpdate)}`
+              ? `last change ${clockWithZone(lastUpdate)}`
               : `waiting for the first meter events (${clockWithZone(new Date(now))})`}
           </p>
         </div>
         <div className="page-header__actions">
-          <fieldset className="segmented" aria-label="Data source">
-            <button type="button" className="segmented__item segmented__item--active">
-              Live
-            </button>
-            <button type="button" className="segmented__item" disabled title="Coming soon">
-              Replay
-            </button>
-          </fieldset>
           {isBusy(twinStatus) && (
             <span className="twin-pill small">
-              Twin: {twinStatus?.scenario} · {twinStatus?.sent} of {twinStatus?.total} sent
+              Twin: {scenarioName(twinStatus?.scenario)} · {twinStatus?.sent} of {twinStatus?.total}{' '}
+              sent
             </span>
           )}
           {/* Scenario controls (task 7): the twin breaks something, live. */}
           <div className="fault-anchor">
             <button
               type="button"
-              className="button button--primary"
+              className="button button--ghost"
               disabled={!CONTROLS_AVAILABLE}
               title={
                 CONTROLS_AVAILABLE ? undefined : 'Needs the live backend (VITE_DATA_SOURCE=api)'
@@ -98,7 +94,8 @@ export function OverviewPage(props: Props) {
           />
           <div className="map-overlay map-overlay--top">
             <Icon name="map" />
-            Coburg &amp; Brunswick · {incidents.length} active incidents
+            {areaName(meters)} · {incidents.length} active{' '}
+            {incidents.length === 1 ? 'incident' : 'incidents'}
           </div>
           <ul className="map-overlay map-overlay--legend">
             {CAUSES.map((cause) => (
@@ -120,6 +117,7 @@ export function OverviewPage(props: Props) {
               incident={selected}
               now={now}
               done={props.isDone(selected.incidentId)}
+              doneText={props.doneText(selected)}
               onAct={() => props.onAct(selected.incidentId)}
               onDetails={() => props.onOpenDetails(selected.incidentId)}
             />
@@ -134,6 +132,7 @@ export function OverviewPage(props: Props) {
             onSelect={props.onSelect}
             onViewAll={props.onViewAll}
           />
+          <RecentlyClosed closed={props.closed} />
         </div>
       </div>
     </main>

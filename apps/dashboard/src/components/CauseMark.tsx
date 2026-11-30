@@ -10,8 +10,9 @@ export const SHAPE_PATH: Record<CauseShape, string> = {
 };
 
 /** The cause's shape as an SVG string, for places that need HTML (Leaflet labels). */
-export function causeMarkSvg(cause: Cause, size = 10): string {
-  const { shape, color } = CAUSE_STYLE[cause];
+export function causeMarkSvg(cause: Cause, size = 10, fill?: string): string {
+  const { shape } = CAUSE_STYLE[cause];
+  const color = fill ?? CAUSE_STYLE[cause].color;
   return `<svg width="${size}" height="${size}" viewBox="0 0 10 10" aria-hidden="true"><path d="${SHAPE_PATH[shape]}" fill="${color}"/></svg>`;
 }
 

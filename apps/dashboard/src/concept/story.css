@@ -1,0 +1,381 @@
+/*
+ * Incident report, opened from the dashboard and shown full screen. Telstra colours: white
+ * surface, Earth 80 headline as the orange accent, deep blue #1a2e61 for the main action, pale
+ * blue #d8f0fe for quiet fills, skin #f5ede2 for today's rule against 4 Pillars.
+ */
+
+.st {
+  --ink: #131a35;
+  --ink-3: #1a2e61; /* Sky 80 */
+  --blue: #1a2e61; /* Telstra deep blue */
+  --sky-80: #1a2e61;
+  --sky-20: #d8f0fe; /* Telstra pale blue */
+  --earth: #f44e1a;
+  --card-line: #d4cdc3; /* Sand 60 */
+  --line: rgb(19 26 53 / 0.1);
+  --text:
+    "Telstra Text Variable", "Telstra Text", "IBM Plex Sans Variable", "Helvetica Neue", Helvetica,
+    Arial, sans-serif;
+  --display:
+    "Telstra Display", "Telstra Text Variable", "IBM Plex Sans Variable", "Helvetica Neue",
+    Helvetica, Arial, sans-serif;
+
+  min-height: 100vh;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.st button {
+  font: inherit;
+}
+
+.st-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.st-btn:focus-visible {
+  outline: 2px solid var(--earth);
+  outline-offset: 2px;
+}
+
+/* ---- hero: the answer first ---- */
+.st-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+  padding: 28px 40px 24px;
+}
+
+.st-eyebrow {
+  margin: 0 0 12px;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* The orange accent: an Earth 80 Display Bold headline (large type, AA on white). */
+.st-hero h1 {
+  margin: 0;
+  text-wrap: balance;
+  font-family: var(--display);
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--earth);
+}
+
+.st-hero h1 em {
+  display: block;
+  font-style: normal;
+}
+
+/* Subheading: Telstra Display Medium, 110% leading, two grid modules below the headline. */
+.st-sub {
+  margin: 24px 0 0;
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--sky-80);
+}
+
+.st-sub span {
+  color: var(--ink-3);
+}
+
+.st-actions {
+  margin-top: 24px;
+}
+
+/* Telstra's primary button: blue pill, Telstra Text Medium. */
+.st-btn {
+  padding: 12px 24px 12px 28px;
+  border: none;
+  border-radius: 999px;
+  background: var(--blue);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  line-height: 1.1;
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    transform 120ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .st-btn:hover:not(:disabled) {
+    background: #131a35;
+  }
+}
+
+/* Inside the dashboard, ".cx button { color: inherit }" would turn this text navy. */
+.st .st-btn:not(:disabled) {
+  color: #fff;
+}
+
+.st-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.st-btn:disabled {
+  background: var(--sky-20);
+  color: var(--sky-80);
+  cursor: default;
+}
+
+.st-hero__map {
+  position: relative;
+  height: 400px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.st-map-block {
+  min-width: 0;
+}
+
+.st-map-label {
+  margin: 0 0 8px;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.st-hero__map .meter-map .leaflet-tile-pane {
+  filter: grayscale(1) contrast(0.8) brightness(1.05);
+  opacity: 0.6;
+}
+
+/* ---- the four steps and the comparison, as white cards ---- */
+.st-band {
+  padding-bottom: 16px;
+}
+
+/* ---- the four pillars ---- */
+.st-pillars {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  padding: 8px 40px 16px;
+}
+
+.st-pillar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+  background: #fff;
+  border: 1px solid var(--card-line);
+  border-radius: 16px;
+}
+
+.st-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* telstra.com's "Step 1." pattern: the number in Earth, the title in navy (19px bold = large text). */
+.st-step b {
+  font-weight: 700;
+  color: var(--earth);
+}
+
+.st-step b::after {
+  content: ".";
+}
+
+.st-source {
+  margin: 0;
+  font-size: 13px;
+  color: var(--sky-80);
+}
+
+.st-pillar h2 {
+  margin: 4px 0 0;
+  text-wrap: balance;
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.st-pillar p,
+.st-pillar li {
+  margin: 0;
+  color: var(--ink);
+}
+
+.st-pillar ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.st-pillar .st-reason {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+/* The outage signature: when each meter dropped. */
+.st-sig {
+  margin: 6px 0 0;
+}
+
+.st-sig svg {
+  display: block;
+  width: 100%;
+  height: 64px;
+}
+
+.st-sig__lane {
+  stroke: rgb(19 26 53 / 0.08);
+  stroke-width: 1;
+}
+
+.st-sig__gasp {
+  fill: var(--earth);
+}
+
+.st-sig__lost {
+  fill: none;
+  stroke: var(--sky-80);
+  stroke-width: 0.8;
+}
+
+.st-sig figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.st-sig__key {
+  display: inline-block;
+  width: 3px;
+  height: 10px;
+  margin: 0 3px 0 8px;
+  border: 1px solid var(--sky-80);
+  vertical-align: -1px;
+}
+
+.st-sig__key--gasp {
+  background: var(--earth);
+  border-color: var(--earth);
+}
+
+/* ---- today's rule against 4 Pillars: one wide sand card on the band ---- */
+.st-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+  margin: 0 40px;
+  padding: 18px 28px;
+  border-radius: 16px;
+  background: #f5ede2; /* skin: the one warm panel */
+  color: var(--ink);
+}
+
+.st-compare div + div {
+  padding-left: 40px;
+  border-left: 1px solid var(--line);
+}
+
+.st-compare h3 {
+  margin: 0 0 6px;
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.st-compare p {
+  margin: 0;
+  font-size: 16px;
+}
+
+/* Two columns of steps only when four no longer fit side by side. */
+@media (max-width: 1200px) {
+  .st-pillars {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1440px) {
+  .st-hero h1 {
+    font-size: 38px;
+  }
+
+  .st-pillar h2 {
+    font-size: 19px;
+  }
+
+  .st-hero,
+  .st-pillars {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+
+  .st-compare {
+    margin-left: 28px;
+    margin-right: 28px;
+  }
+}
+
+.st-closed {
+  margin: 18px 0 0;
+  font-size: 15px;
+  color: var(--ink-3);
+}
+
+@media (max-width: 1000px) {
+  .st-hero {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+}
+
+@media (max-width: 700px) {
+  .st-hero__map {
+    height: 300px;
+  }
+
+  .st-pillars,
+  .st-compare {
+    grid-template-columns: 1fr;
+  }
+
+  .st-compare div + div {
+    padding: 14px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .st-hero,
+  .st-pillars {
+    padding: 24px 18px;
+  }
+
+  .st-compare {
+    margin: 0 18px 24px;
+    padding: 22px;
+  }
+}

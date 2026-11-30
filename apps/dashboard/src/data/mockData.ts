@@ -301,7 +301,7 @@ export function createMockData(seed = 42, now = Date.now()): DashboardData {
         spreadSeconds: 172,
         burstShare: 0.18,
         reasonCodes: '100% detection timeout',
-        outageApi: 'outage listed, covering 100% of the cluster',
+        outageApi: 'outage listed, covering 100% of these meters',
         rule: 'spread across many transformers in one suburb, and Telstra lists an outage there',
       },
       meters,

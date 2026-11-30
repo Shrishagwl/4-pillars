@@ -11,6 +11,18 @@ Rule 2 has a time limit and rule 1 does not, on purpose. A transformer is small,
 meters on it in the same 15 minutes are almost certainly one event. A suburb is big, so two
 unrelated meter faults can easily happen in it on the same day; they only count as one event
 if they drop close together.
+
+With `split_bursts` (engine v3) there is one more step after the rules: a cluster with no busy
+transformer is split back into single meters. A transformer is busy when at least 2 of its
+meters and at least `BUSY_SHARE` (10%) of all its meters are silent. A power cut or a network
+outage takes out most of a transformer's meters within a minute or two, so a real outage always
+has busy transformers and is left alone. A meter fault or a short dropout takes out one meter.
+Why: on a noisy evening (the storm-night scenario) a dead meter and two short dropouts on one
+140-meter transformer (2% of it) were glued together by rule 1, a dead meter on the next
+transformer joined them by rule 2, and the four meters across two transformers read as one
+incident, sometimes as a network outage. None of those transformers is busy, so now each meter
+is its own incident. Because the step only looks at finished clusters, the rules that build a
+real outage's cluster are unchanged.
 """
 
 import logging
@@ -30,6 +42,9 @@ DEFAULT_WINDOW = timedelta(minutes=15)
 # meter showed up late. Up to this much ahead counts as "now"; further ahead is treated as bad data.
 MAX_CLOCK_SKEW = timedelta(minutes=10)
 DEFAULT_SUBURB_LINK_GAP = timedelta(minutes=2)
+# A transformer with at least this share of its meters silent (and at least 2) is "busy": something
+# is wrong on it as a whole. Noise is a few percent at most; power cuts and outages are 60-100%.
+BUSY_SHARE = 0.1
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,6 +166,7 @@ def cluster_silent_meters(
         clusters = [
             part for c in clusters for part in _split_power_bursts(c, powered_off, suburb_link_gap)
         ]
+        clusters = [part for c in clusters for part in _split_scattered(c, topology)]
     return sorted(clusters, key=lambda c: (c.first_silent_at, c.cluster_id))
 
 
@@ -262,3 +278,16 @@ def _split_power_bursts(
         parts.append(Cluster("c-" + min(m.meter.meter_id for m in members), tuple(members)))
     rest = [m for m in cluster.members if m.meter.transformer_id not in cut]
     return parts + _link(sorted(rest, key=_sort_key), suburb_link_gap)
+
+
+def _split_scattered(cluster: Cluster, topology: Topology) -> list[Cluster]:
+    """Split a cluster with no busy transformer into single meters (engine v3, see the top)."""
+    if cluster.size < 2:
+        return [cluster]
+    per_transformer: dict[str, int] = defaultdict(int)
+    for m in cluster.members:
+        per_transformer[m.meter.transformer_id] += 1
+    for transformer, count in per_transformer.items():
+        if count >= 2 and count >= BUSY_SHARE * topology.meters_on_transformer(transformer):
+            return [cluster]
+    return [Cluster("c-" + m.meter.meter_id, (m,)) for m in cluster.members]
