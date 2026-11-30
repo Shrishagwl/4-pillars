@@ -67,14 +67,18 @@ before the meter list is ready, it waits and retries instead of dropping them (#
 that ended while it was down is closed with that reason (#100).
 
 **What if the dashboard is showing old data?**
-If the engine stops answering, or the browser loses its connection, a red "Not live" banner says
-since when, so you know the list on screen is frozen (#104). If Telstra's clock runs a few minutes
-ahead of ours, events are still counted straight away instead of being ignored (#107).
+If the browser loses its live connection, the dashboard says "Lost the connection to the backend,
+retrying..." until it's back. If the engine itself stops answering, ingest-api tells the dashboard
+when it happened (#104); showing that as a warning on screen is still to do (see the roadmap). If
+Telstra's clock runs a few minutes ahead of ours, events are still counted straight away instead of
+being ignored (#107).
 
 **Can I see what happened on an incident afterwards?**
-Yes. Every verdict the engine gave (cause, confidence, action, summary, time) is stored, along
-with every operator action. `GET /incidents/{id}/history` returns both in time order (#103).
-Closed incidents stay on screen for an hour, with the reason they closed.
+Yes, through the API. Every verdict the engine gave (cause, confidence, action, summary, time) is
+stored, and operator actions can be recorded with it. `GET /incidents/{id}/history` returns both in
+time order (#103), and the live feed lists incidents closed in the last hour with the reason (#100).
+The dashboard doesn't show that history or the closed list yet, and its buttons don't record
+anything yet (see the roadmap).
 
 **What times are shown?**
 Melbourne time (AEDT/AEST) on the dashboard and in the evidence text. The API stores UTC.
@@ -94,8 +98,9 @@ admin key. That's fine for a demo, but it isn't per-user login. See the roadmap.
 **What if the engine is wrong?**
 The operator decides, not the engine: every recommendation needs a button press, and the
 operator can send someone straight away instead of waiting out a hold ("Send now"). Each verdict
-shows the evidence behind it and how likely the other causes are. What the operator did is
-recorded (#103). The engine doesn't yet learn from what the crew actually found (see the roadmap).
+shows the evidence behind it and how likely the other causes are. The backend can record what the
+operator did (#103); wiring the dashboard's buttons to it is on the roadmap. The engine doesn't yet
+learn from what the crew actually found.
 
 **Does it scale to 1.4 million meters?**
 We haven't tested it at that size. The work grows with the number of meters that are *silent*,
@@ -125,8 +130,9 @@ rebuilds its state from the database when it does.
 - Subscribe those SIMs to Loss of Connectivity.
 - Check the costs in [docs/decision-costs.md](../decision-costs.md) still fit.
 
-The engine and the dashboard titles take the area from the meter list. The suburb shapes are only
-used by the simulation.
+The engine takes the area from the meter list, so it needs no change. The dashboard's title and
+map frame are still set to the four demo suburbs and would need a small change. The suburb shapes
+are only used by the simulation.
 
 **Can it answer "why did customers on transformer T-07 wait 3 hours on 14 March?"**
 Partly. For each incident it keeps when it opened and closed, every verdict with its evidence and

@@ -10,7 +10,15 @@ hidden: each item is something we hit while testing the prototype like an operat
   often Location Verification gets a fresh fix ([twin-calibration.md](../twin-calibration.md)).
   A month in "advice only" mode on real meters is the real test.
 - **The Telstra APIs are the hackathon sandbox**, which gives mocked answers. We haven't seen
-  production latency, rate limits or error rates.
+  production latency, rate limits or error rates. Callbacks in Telstra's format have been
+  posted manually to Cloud Run and followed through Cloud SQL, Pub/Sub and the engine to the
+  live dashboard. That is a backend test, not a captured SIM disconnect. The Telstra sandbox
+  subscription has not been confirmed. With a fresh portal token, a request for the supplied
+  SIM and our callback returned 201, but listing still returned only five example subscriptions.
+  Looking up the returned ID showed an example.com callback instead of ours, so that response
+  does not confirm the subscription was stored. We have not observed an automatic sandbox
+  callback. A real SIM event needs
+  [closed-beta access](https://dev.telstra.com/apis/iot-loss-of-connectivity-api/Getting%20Started).
 - **No per-user login.** Writes need one shared admin key. A real control room needs named
   users, roles, and an audit trail tied to a person rather than to "operator".
 - **An operator can't close an incident.** If meters are still silent after 45 minutes, the
@@ -23,8 +31,12 @@ hidden: each item is something we hit while testing the prototype like an operat
 - **The customer notice is a draft only.** It is written for power cuts and nothing sends it.
   Network outages and meter faults get no notice text.
 - **Some controls on the dashboard aren't wired up yet:** search, notifications, the account
-  menu, the Scenarios and Evaluation tabs, Inject fault, Replay and Override. For the demo,
-  scenarios are started from the twin's API.
+  menu, Replay and Override. Scenarios, Evaluation and Inject fault are connected; fault
+  injection needs the demo key.
+- **The dashboard doesn't use some of what the backend already does.** The buttons don't record
+  the operator's action yet (the API does, #103); the engine-down warning (#104), the closed-in-the-
+  last-hour list (#100) and the per-incident history aren't shown; the title and map frame are set
+  to the four demo suburbs.
 - **The action history is stored but not shown in full.** The API returns every verdict and
   action for an incident; the dashboard doesn't have a timeline view for it yet.
 - **No export for revenue protection.** They can filter the queue to tampers and read each

@@ -19,6 +19,14 @@ class DeploymentTests(unittest.TestCase):
             for name in SERVICES
         }
 
+    def test_ingest_keeps_the_live_stream_open_others_time_out_quickly(self):
+        # The dashboard's live stream is one long request to ingest-api; at 60 s Cloud Run cut it
+        # every minute and the screen showed "Lost the connection to the backend".
+        for name in SERVICES:
+            spec = render_service(self.settings, name, self.images[name], self.urls)["spec"]
+            timeout = spec["template"]["spec"]["timeoutSeconds"]
+            self.assertEqual(timeout, 3600 if name == "ingest-api" else 60, name)
+
     def test_every_service_has_health_probe_and_bounded_resources(self):
         for name in SERVICES:
             manifest = render_service(self.settings, name, self.images[name], self.urls)

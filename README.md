@@ -30,7 +30,7 @@ flowchart LR
   eval[eval<br/>Python, offline] -. runs twin + engine as libraries .-> engine
 ```
 
-On Google Cloud each backend service runs on Cloud Run, ingest-api → engine goes over Pub/Sub, secrets live in Secret Manager and Postgres is Cloud SQL. The dashboard is planned for Firebase Hosting (#44); for now it runs locally. Locally, Docker Compose runs all of it offline.
+On Google Cloud each backend service runs on Cloud Run, ingest-api → engine goes over Pub/Sub, secrets live in Secret Manager and Postgres is Cloud SQL. The dashboard is live on Firebase Hosting at https://pillars-514405.web.app. Locally, Docker Compose runs all of it offline.
 
 For backend infrastructure, GitHub OIDC deployment, Cloud SQL setup and rollback, see
 [the GCP deployment guide](docs/gcp-deployment.md). Every push to main deploys the backends, and
