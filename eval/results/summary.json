@@ -5,39 +5,39 @@
       "runs": 200,
       "accuracy": 0.83,
       "macro_f1": 0.8259324952286117,
-      "jaccard": 0.9520610025020502,
+      "jaccard": 0.967669674325487,
       "median_seconds_to_correct": 150.0,
       "never_correct": 0.17000000000000004,
       "false_dispatches_per_run": 0,
-      "cost_per_run": 85.4375,
-      "api_calls_per_run": 43.205,
-      "brier": 0.3423833333333333
+      "cost_per_run": 85.1375,
+      "api_calls_per_run": 43.31,
+      "brier": 0.3387833333333333
     },
     {
       "system": "engine-v2",
       "runs": 200,
-      "accuracy": 0.965,
-      "macro_f1": 0.9651783337636319,
-      "jaccard": 0.9520610025020502,
+      "accuracy": 0.97,
+      "macro_f1": 0.9699879951980792,
+      "jaccard": 0.967669674325487,
       "median_seconds_to_correct": 180.0,
-      "never_correct": 0.03500000000000003,
-      "false_dispatches_per_run": 1.75,
-      "cost_per_run": 1133.75,
-      "api_calls_per_run": 43.205,
-      "brier": 0.058791749419273925
+      "never_correct": 0.030000000000000027,
+      "false_dispatches_per_run": 1.725,
+      "cost_per_run": 1117.5,
+      "api_calls_per_run": 43.31,
+      "brier": 0.05097642847398095
     },
     {
       "system": "engine-v3",
       "runs": 200,
-      "accuracy": 0.975,
-      "macro_f1": 0.9775506158054023,
-      "jaccard": 0.9761096625850091,
+      "accuracy": 0.98,
+      "macro_f1": 0.9801274040964763,
+      "jaccard": 0.9942276627666549,
       "median_seconds_to_correct": 180.0,
-      "never_correct": 0.020000000000000018,
-      "false_dispatches_per_run": 0.135,
-      "cost_per_run": 83.075,
-      "api_calls_per_run": 49.225,
-      "brier": 0.05402759683484975
+      "never_correct": 0.015000000000000013,
+      "false_dispatches_per_run": 0.1,
+      "cost_per_run": 60.125,
+      "api_calls_per_run": 54.325,
+      "brier": 0.051185705193474214
     },
     {
       "system": "B0",
@@ -75,13 +75,13 @@
     },
     "engine-v2": {
       "power": 1,
-      "network": 0.98,
+      "network": 1,
       "meter_fault": 0.96,
       "tamper": 0.92
     },
     "engine-v3": {
       "power": 1,
-      "network": 0.96,
+      "network": 0.98,
       "meter_fault": 1,
       "tamper": 0.94
     },

@@ -1,10 +1,10 @@
 variant,system,accuracy,macro_f1,false_dispatches_per_run,cost_per_run,api_calls_per_run,brier
-all clues,engine-v3,0.9750,0.9776,0.1350,83.0750,49.2250,0.0540
-without size,engine-v3,0.9750,0.9776,0.1300,79.8250,49.2250,0.0542
-without worst_transformer,engine-v3,0.9750,0.9776,0.1350,83.0750,49.2250,0.0539
-without spread_across,engine-v3,0.9750,0.9776,0.1400,86.2250,49.2250,0.0467
-without burst,engine-v3,0.9750,0.9776,0.1350,83.0750,49.2250,0.0542
-without detached,engine-v3,0.7450,0.6714,0.0050,49.1750,49.2250,0.1624
-without duration,engine-v3,0.9750,0.9776,0.1400,86.1250,49.2250,0.0468
-without outage,engine-v3,0.9750,0.9776,0.1350,83.0750,49.2250,0.0531
-without location,engine-v3,0.8850,0.8834,0.2250,112.3250,49.2250,0.1641
+all clues,engine-v3,0.9800,0.9801,0.1000,60.1250,54.3250,0.0512
+without size,engine-v3,0.9800,0.9801,0.1000,60.1250,54.3250,0.0517
+without worst_transformer,engine-v3,0.9800,0.9801,0.1000,60.1250,54.3250,0.0512
+without spread_across,engine-v3,0.9800,0.9801,0.1000,60.1250,54.3250,0.0432
+without burst,engine-v3,0.9800,0.9801,0.1000,60.1250,54.3250,0.0515
+without detached,engine-v3,0.7450,0.6630,0,150.4250,54.3250,0.1592
+without duration,engine-v3,0.9800,0.9801,0.1000,60.1250,54.3250,0.0430
+without outage,engine-v3,0.9800,0.9801,0.1000,60.1250,54.3250,0.0500
+without location,engine-v3,0.8900,0.8859,0.1900,89.3750,54.3250,0.1612

@@ -133,6 +133,6 @@
   <!-- results strip -->
   <rect x="40" y="730" width="1520" height="140" rx="14" fill="#f1f5f9"/>
   <text x="70" y="770" font-size="22" font-weight="700" fill="#0f172a">Measured on held-out runs (seeds and grid layouts the model never saw)</text>
-  <text x="70" y="806" font-size="18" fill="#0f172a">97-99% of incidents get the right cause (every fault type 94% or better)  ·  power cuts called in a median of 30 s</text>
-  <text x="70" y="840" font-size="18" fill="#0f172a">$63-75 avoidable cost per incident, vs about $2,900 for "send someone to every silent meter" and $115-123 for our own first version</text>
+  <text x="70" y="806" font-size="18" fill="#0f172a">99% of incidents get the right cause (every fault type 96% or better)  ·  power cuts called in a median of 30 s</text>
+  <text x="70" y="840" font-size="18" fill="#0f172a">$55-62 avoidable cost per incident, vs about $2,900 for "send someone to every silent meter" and $110-116 for our own first version</text>
 </svg>
