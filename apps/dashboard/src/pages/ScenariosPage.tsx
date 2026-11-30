@@ -8,6 +8,7 @@ import {
   KeyNeeded,
   SCENARIO_TEXT,
   scenarioName,
+  setDemoKey,
   type TwinStatus,
   twin,
   useTwinStatus,
@@ -46,7 +47,10 @@ export function ScenariosPage({ incidents, onOpenIncident }: Props) {
       await action();
       await refresh();
     } catch (err) {
-      if (err instanceof KeyNeeded) setKeyVersion((v) => v + 1);
+      if (err instanceof KeyNeeded) {
+        setDemoKey(''); // the saved key was wrong, so ask for it again
+        setKeyVersion((v) => v + 1);
+      }
       setError((err as Error).message);
     } finally {
       setSending(false);

@@ -7,6 +7,7 @@ import {
   KeyNeeded,
   randomSeed,
   scenarioName,
+  setDemoKey,
   type TwinStatus,
   twin,
 } from '../data/twin.ts';
@@ -26,7 +27,10 @@ export function FaultPanel({ status, onClose, onChanged }: Props) {
   const [kind, setKind] = useState<FaultKind>('power');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hasKey, setHasKey] = useState(getDemoKey() !== '');
+  // Read the key from the tab's storage on every render, not once when the panel opens: the key
+  // can be saved in another box on the same page (Scenario files), and the panel must see it.
+  const [, setKeyVersion] = useState(0);
+  const hasKey = getDemoKey() !== '';
   const busy = isBusy(status);
 
   async function run(action: () => Promise<unknown>) {
@@ -37,7 +41,10 @@ export function FaultPanel({ status, onClose, onChanged }: Props) {
       onChanged();
       if (!busy) onClose?.(); // after injecting, close and let the map show what happens
     } catch (err) {
-      if (err instanceof KeyNeeded) setHasKey(false);
+      if (err instanceof KeyNeeded) {
+        setDemoKey(''); // the saved key was wrong, so ask for it again
+        setKeyVersion((v) => v + 1);
+      }
       setError((err as Error).message);
     } finally {
       setSending(false);
@@ -95,7 +102,7 @@ export function FaultPanel({ status, onClose, onChanged }: Props) {
               </label>
             ))}
           </fieldset>
-          {!hasKey && <DemoKeyField onChange={() => setHasKey(getDemoKey() !== '')} />}
+          {!hasKey && <DemoKeyField onChange={() => setKeyVersion((v) => v + 1)} />}
           <button
             type="button"
             className="button button--primary"
