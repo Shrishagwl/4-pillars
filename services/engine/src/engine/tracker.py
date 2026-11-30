@@ -21,6 +21,10 @@ from .topology import Topology
 # How long an incident whose meters are still dark stays open after they age out of the
 # 15-minute window (engine v3). Long enough for a moved SIM to show up (5-30 min in the twin).
 DEFAULT_LINGER = timedelta(minutes=45)
+# Close reason for an incident whose meters all ended up in another one: a few early drops of an
+# outage, before it was big enough to be one cluster. Not a real incident, so the dashboard's
+# list leaves these out (store.latest_verdicts).
+MERGED_REASON = "merged into a bigger incident"
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,7 +166,7 @@ class IncidentTracker:
                 # outage has since taken in). Keeping it open would count them twice, and a lone
                 # meter left lingering ends up with a technician sent to it.
                 incident.closed_at = now
-                incident.close_reason = "merged into a bigger incident"
+                incident.close_reason = MERGED_REASON
                 self.closed.append(incident)
                 continue
             if self._still_dark(incident, now, signals):
