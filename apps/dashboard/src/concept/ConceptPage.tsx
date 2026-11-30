@@ -30,7 +30,14 @@ import {
   TELSTRA_NORMAL_COLOR,
 } from '../utils/causes.ts';
 import { chooseAction, savedDollars } from '../utils/costs.ts';
-import { clockSeconds, clockWithZone, count, dollars, splitEvidence } from '../utils/format.ts';
+import {
+  clockSeconds,
+  clockWithZone,
+  confidence,
+  count,
+  dollars,
+  splitEvidence,
+} from '../utils/format.ts';
 import { DemoMenu } from './DemoMenu.tsx';
 import { ProofNote } from './ProofNote.tsx';
 import { Story } from './StoryPage.tsx';
@@ -517,7 +524,7 @@ export function ConceptPage(props: Props) {
                           {assessment(i, evidenceOf(i))}
                         </span>
                       </td>
-                      <td className="cx-num cx-mono">{Math.round(i.confidence * 100)}%</td>
+                      <td className="cx-num cx-mono">{confidence(i.confidence)}</td>
                       <td className="cx-num cx-mono">{count(i.meterCount)}</td>
                       <td className={ownerOf(i) === 'Unassigned' ? 'cx-dim' : undefined}>
                         {ownerOf(i)}
@@ -589,7 +596,7 @@ function EventLog(props: {
       at: i.updatedAt,
       id: i.incidentId,
       source: 'Engine',
-      text: `${assessment(i, evidenceOf(i))}, engine score ${Math.round(i.confidence * 100)}%: ${ACTION_TEXT[i.action].button.toLowerCase()}.`,
+      text: `${assessment(i, evidenceOf(i))}, engine score ${confidence(i.confidence)}: ${ACTION_TEXT[i.action].button.toLowerCase()}.`,
     });
   }
   for (const c of props.closed) {
@@ -736,7 +743,7 @@ function Detail(props: {
               <span className="cx-bar">
                 <i style={{ width: `${Math.max(1, p * 100)}%` }} />
               </span>
-              <span className="cx-mono">{Math.round(p * 100)}%</span>
+              <span className="cx-mono">{confidence(p)}</span>
             </li>
           ))}
         </ul>
@@ -749,7 +756,7 @@ function Detail(props: {
         <p className="cx-d__rec">{actionSentence(i)}</p>
         <p className="cx-dim cx-small">
           {review
-            ? `Engine score ${Math.round(i.confidence * 100)}%, below the 60% needed to act alone.`
+            ? `Engine score ${confidence(i.confidence)}, below the 60% needed to act alone.`
             : held
               ? `Holding. Rechecks at ${clockWithZone(recheckAt(i))}.`
               : `Expected extra cost ${dollars(choice.cost)}. The next best option (${humanise(choice.runnerUp)}) would cost about ${dollars(choice.runnerUpCost)}.`}
