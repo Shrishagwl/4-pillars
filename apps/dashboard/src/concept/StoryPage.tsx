@@ -18,7 +18,7 @@ import {
   TELSTRA_NORMAL_COLOR,
 } from '../utils/causes.ts';
 import { savedDollars } from '../utils/costs.ts';
-import { clockTime, dollars, duration, splitEvidence } from '../utils/format.ts';
+import { clockTime, confidence, dollars, duration, splitEvidence } from '../utils/format.ts';
 import './story.css';
 
 const INGEST_URL = (import.meta.env.VITE_INGEST_URL ?? 'http://localhost:8081').replace(/\/$/, '');
@@ -93,7 +93,7 @@ export function Story(props: StoryProps & { incident: Incident }) {
 
   const ev = new Map(incident.evidence.map(splitEvidence).map((e) => [e.label, e.detail]));
   const review = incident.confidence < 0.6;
-  const pct = Math.round(incident.confidence * 100);
+  const score = confidence(incident.confidence);
   const done = props.isDone(incident.incidentId);
   const closed = 'closedAt' in incident ? (incident as ClosedIncident) : null;
   const n = incident.meterCount;
@@ -155,7 +155,7 @@ export function Story(props: StoryProps & { incident: Incident }) {
           </h1>
           <p className="st-sub">
             {closed ? 'Recommended: ' : ''}
-            {actionSentence(incident)} <span>· engine score {pct}%</span>
+            {actionSentence(incident)} <span>· engine score {score}</span>
           </p>
           {closed ? (
             <p className="st-closed">
@@ -246,7 +246,7 @@ export function Story(props: StoryProps & { incident: Incident }) {
             <p className="st-source">4 Pillars engine</p>
             <h2>
               <CauseMark cause={incident.cause} color="#131a35" />{' '}
-              {CAUSE_STYLE[incident.cause].label}, engine score {pct}%
+              {CAUSE_STYLE[incident.cause].label}, engine score {score}
             </h2>
             <p>
               {changed

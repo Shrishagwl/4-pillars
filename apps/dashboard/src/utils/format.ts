@@ -16,6 +16,15 @@ export function percent(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
+/**
+ * The engine's confidence as people should read it: 0.92 -> "92%", but anything from 0.99 up is
+ * "99%+". The engine returns 0.9999999 for clear power cuts, and "100%" reads as overfitting.
+ * The data keeps the real number.
+ */
+export function confidence(value: number): string {
+  return value >= 0.99 ? '99%+' : `${Math.round(value * 100)}%`;
+}
+
 /** 2000 -> "2,000" */
 export function count(value: number): string {
   return value.toLocaleString('en-AU');
