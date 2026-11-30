@@ -47,10 +47,9 @@
 
 .eyebrow--caps {
   display: block;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .dot {
@@ -68,9 +67,9 @@
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 10px 3px 8px;
-  border-radius: 999px;
+  gap: 8px;
+  padding: 4px 8px 4px 8px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 500;
   color: var(--text);
@@ -86,7 +85,7 @@
 .badge {
   display: inline-block;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--sky-20);
   color: var(--sky-80);
   font-size: 12px;
@@ -101,7 +100,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 10px 18px;
+  padding: 8px 16px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   font-size: 15px;
@@ -131,19 +130,13 @@
   background: var(--grey-10);
 }
 
-.button--light {
-  background: var(--white);
-  color: var(--sky-100);
-  width: 100%;
-}
-
 .button:disabled {
   opacity: 0.55;
 }
 
 .button-row {
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }
 
 .button-row .button--primary {
@@ -162,7 +155,7 @@
 .icon-button {
   border: none;
   background: none;
-  padding: 6px;
+  padding: 8px;
   color: var(--muted);
   display: grid;
   place-items: center;
@@ -186,19 +179,14 @@
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .brand__mark {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: var(--sky-60);
-  color: var(--white);
-  font-size: 13px;
-  font-weight: 700;
+  width: 24px;
+  height: 24px;
+  fill: var(--sky-100);
+  flex: none;
 }
 
 .brand__name {
@@ -231,7 +219,7 @@
 .tab {
   border: none;
   background: none;
-  padding: 8px 14px;
+  padding: 8px 16px;
   border-radius: var(--radius-sm);
   font-size: 15px;
   color: var(--muted);
@@ -277,16 +265,50 @@
   width: 100%;
 }
 
-.avatar {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--sky-100);
-  color: var(--white);
+/* Live / Not live, where the fake bell and avatar used to be. */
+.live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.live-status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--shamrock-60);
+}
+
+.live-status--down {
+  color: var(--crimson-60);
+}
+
+.live-status--down .live-status__dot {
+  background: var(--crimson-60);
+}
+
+/* The Overview's numbers as one line of text, not a row of stat cards. */
+.status-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 0;
+  padding: 0 0 4px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.status-line b {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.status-line__warn b {
+  color: var(--crimson-60);
 }
 
 /* ---------- Overview page ---------- */
@@ -330,7 +352,7 @@
 .segmented__item {
   border: none;
   background: none;
-  padding: 7px 14px;
+  padding: 8px 16px;
   border-radius: var(--radius-sm);
   font-size: 14px;
   color: var(--muted);
@@ -386,7 +408,8 @@
 .overview__main {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
+  /* The map is context; the verdict is what people read. Give the reading side the room. */
+  grid-template-columns: minmax(0, 1fr) minmax(480px, 42%);
   gap: 16px;
   min-height: 520px;
 }
@@ -448,7 +471,7 @@
 
 .map-overlay--button {
   font-size: 13px;
-  padding: 6px 10px;
+  padding: 8px 8px;
   top: 12px;
   left: 12px;
 }
@@ -458,7 +481,7 @@
   bottom: 16px;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   list-style: none;
   font-size: 12px;
@@ -487,9 +510,9 @@
   transform: translate(-50%, calc(-100% - 6px));
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 999px;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
   background: var(--white);
   box-shadow: 0 2px 8px rgb(19 26 53 / 0.16);
   font-family: inherit;
@@ -509,7 +532,7 @@
 .verdict-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .verdict-card__head {
@@ -524,29 +547,35 @@
   font-weight: 700;
 }
 
-.verdict-card__confidence {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.verdict-card__level {
-  font-size: 15px;
-  font-weight: 700;
-  margin-bottom: 2px;
-}
-
 .verdict-card__summary {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--bg);
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+/* "Meter fault 79%": the verdict as a line of text. */
+.verdict-card__verdict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.verdict-card__pct {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.verdict-card__bar {
+  margin-top: -8px;
 }
 
 .verdict-card__notice {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .donut {
@@ -569,7 +598,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
 .prob-bars__row {
@@ -627,7 +656,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 7px 8px;
+  padding: 8px 8px;
   margin: 0 -8px;
   border: none;
   background: none;
@@ -653,7 +682,7 @@
 .empty-card {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 /* ---------- Incidents page ---------- */
@@ -679,7 +708,7 @@
   padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .queue__title {
@@ -687,7 +716,7 @@
   font-weight: 700;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .queue__empty {
@@ -696,14 +725,17 @@
 
 .chips {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   border: none;
-  padding: 6px 12px;
-  border-radius: 999px;
+  padding: 8px 8px;
+  border-radius: var(--radius-sm);
   background: var(--grey-10);
   color: var(--muted);
   font-size: 13px;
@@ -715,11 +747,17 @@
   color: var(--white);
 }
 
+.chip__count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
 .queue-row {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   padding: 16px 20px;
   border: none;
   border-bottom: 1px solid var(--line);
@@ -733,13 +771,12 @@
 
 .queue-row--active,
 .queue-row--active:hover {
-  background: #eef7fe;
+  background: var(--sky-20);
 }
 
-.queue-row__bar {
-  width: 4px;
-  align-self: stretch;
-  border-radius: 2px;
+.queue-row:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
 .queue-row__text {
@@ -811,24 +848,12 @@
   padding: 24px;
 }
 
-.likely-cause__big {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-
-.likely-cause__percent {
-  font-size: 56px;
-  font-weight: 700;
-  line-height: 1;
-}
-
 .likely-cause__name {
   font-size: 20px;
   font-weight: 700;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 4px;
 }
 
@@ -846,15 +871,11 @@
 .action-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   padding: 24px;
   border-radius: var(--radius-lg);
-  background: var(--sky-100);
-  color: var(--white);
-}
-
-.action-card .eyebrow {
-  color: rgb(255 255 255 / 0.6);
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 
 .action-card__title {
@@ -865,25 +886,90 @@
 
 .action-card__why {
   font-size: 13px;
-  color: rgb(255 255 255 / 0.75);
-}
-
-.action-card__spacer {
-  flex: 1;
-  min-height: 16px;
+  color: var(--muted);
 }
 
 .action-card__saved {
-  font-size: 28px;
-  font-weight: 700;
-  color: #5fd07f; /* Shamrock lightened so it reads on the dark card */
+  margin: 8px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
-.action-card__note {
-  font-size: 12px;
-  color: rgb(255 255 255 / 0.65);
-  margin-top: -6px;
-  margin-bottom: 6px;
+.action-card__saved b {
+  font-family: var(--font-mono);
+}
+
+/* Override: pick a different action than the engine's. */
+.override {
+  position: relative;
+}
+
+.override__menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 260px;
+  padding: 8px;
+  box-shadow: 0 8px 24px rgb(19 26 53 / 0.14);
+}
+
+.override__menu p {
+  margin: 4px 8px 6px;
+}
+
+.override__item {
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.override__item:hover,
+.override__item:focus-visible {
+  background: var(--sky-20);
+}
+
+/* What happened, in order: a plain log with times, like a control-room logbook. */
+.timeline {
+  padding: 20px 24px;
+}
+
+.timeline__list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: max-content max-content 1fr;
+  gap: 8px 16px;
+  font-size: 14px;
+}
+
+.timeline__row {
+  display: contents;
+}
+
+.timeline__row time {
+  color: var(--muted);
+}
+
+.timeline__who {
+  font-weight: 600;
+}
+
+.timeline__row--telstra .timeline__who {
+  color: var(--sky-60);
+}
+
+.timeline__row--operator .timeline__who {
+  color: var(--shamrock-60);
 }
 
 .evidence {
@@ -902,28 +988,39 @@
 .evidence__item {
   display: grid;
   grid-template-columns: 150px 10px minmax(0, 1fr);
-  gap: 14px;
+  gap: 16px;
   align-items: start;
   font-size: 14px;
 }
 
 .evidence__label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   font-weight: 700;
+}
+
+.evidence__api {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--primary);
 }
 
 .evidence__dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  margin-top: 5px;
+  margin-top: 4px;
 }
 
 .evidence__detail {
   color: var(--muted);
 }
 
-/* On a laptop or bigger, the Overview fits exactly one screen (nice for the demo video). */
-@media (min-width: 1201px) and (min-height: 820px) {
+/* On a laptop or bigger, the Overview fits exactly one screen (nice for the demo video). 640 px
+   tall includes a 1366x768 laptop: below 820 the map used to stretch to the side column's height
+   (over 1,500 px) and the incident ended up centred below the fold. */
+@media (min-width: 1201px) and (min-height: 640px) {
   .app:has(.overview) {
     height: 100vh;
   }
@@ -974,8 +1071,12 @@ fieldset.chips {
 
 /* Shown only when the live backend can't be reached (VITE_DATA_SOURCE=api). */
 .live-error {
-  padding: 6px 24px;
-  background: var(--sand-40);
+  margin: 0;
+  padding: 10px 24px;
+  background: var(--earth-20);
+  color: var(--pinot-60);
+  border-bottom: 1px solid var(--earth-80);
+  font-weight: 600;
 }
 
 /* ---------- Cause shapes, hold status, Telstra signals ---------- */
@@ -993,16 +1094,12 @@ fieldset.chips {
   font-variant-numeric: tabular-nums;
 }
 
-.donut__value--wide {
-  font-size: 14px;
-}
-
 .hold-status {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   margin: 0;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-radius: var(--radius-sm);
   background: var(--grey-10);
   font-size: 13px;
@@ -1013,24 +1110,24 @@ fieldset.chips {
   flex: none;
   width: 8px;
   height: 8px;
-  margin-top: 5px;
+  margin-top: 4px;
   border-radius: 50%;
   border: 2px solid var(--grey-60);
 }
 
 .signals ul {
   list-style: none;
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .signals__item {
   display: grid;
   grid-template-columns: 148px 1fr;
-  gap: 10px;
+  gap: 8px;
   font-size: 13px;
   line-height: 1.35;
 }
@@ -1042,6 +1139,58 @@ fieldset.chips {
 
 .signals__detail {
   color: var(--text);
+}
+
+/* Sonner toasts: the app's font and colours instead of the library defaults. */
+.toast {
+  font-family: inherit;
+  border-radius: var(--radius-md);
+}
+
+/* IDs (incidents, meters, transformers) in Plex Mono so they scan as identifiers. */
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  letter-spacing: -0.01em;
+}
+
+/* Closed in the last hour: quiet, below the live work. */
+.closed-list {
+  padding: 16px 4px 0;
+}
+
+.closed-list ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.closed-list__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  opacity: 0.85;
+}
+
+.closed-list__row .cause-mark {
+  margin-top: 4px;
+}
+
+.closed-list__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.queue__closed {
+  padding: 4px 20px 20px;
+}
+
+.donut__value--wide {
+  font-size: 14px;
 }
 
 /* ---------- Scenario controls (task 7) ---------- */
@@ -1437,4 +1586,54 @@ fieldset.chips {
   .evaluation__pair {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---------- Bigger text in the Overview's reading column ---------- */
+
+.overview__side {
+  font-size: 15px;
+}
+
+.overview__side .small {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.overview__side .tiny {
+  font-size: 13px;
+}
+
+.overview__side .eyebrow,
+.overview__side .eyebrow--caps {
+  font-size: 14px;
+}
+
+.overview__side .verdict-card__title {
+  font-size: 28px;
+}
+
+.overview__side .verdict-card__verdict {
+  font-size: 22px;
+}
+
+.overview__side .prob-bars__row {
+  grid-template-columns: 96px 1fr 48px;
+  font-size: 15px;
+}
+
+.overview__side .prob-bars__track {
+  height: 8px;
+}
+
+.overview__side .signals,
+.overview__side .signals * {
+  font-size: 14px;
+}
+
+.overview__side .button {
+  font-size: 15px;
+}
+
+.status-line {
+  font-size: 15px;
 }

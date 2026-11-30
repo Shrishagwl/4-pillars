@@ -6,6 +6,7 @@ import {
   isBusy,
   KeyNeeded,
   randomSeed,
+  scenarioName,
   type TwinStatus,
   twin,
 } from '../data/twin.ts';
@@ -57,7 +58,7 @@ export function FaultPanel({ status, onClose, onChanged }: Props) {
       {busy ? (
         <>
           <p className="small">
-            The twin is playing <strong>{status?.scenario}</strong> ({status?.sent} of{' '}
+            The twin is playing <strong>{scenarioName(status?.scenario)}</strong> ({status?.sent} of{' '}
             {status?.total} reports sent). Only one run at a time.
           </p>
           <button

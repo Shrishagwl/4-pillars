@@ -57,7 +57,21 @@ export const SCENARIO_TEXT: Record<string, { label: string; what: string }> = {
   tamper: { label: 'Tamper', what: 'A meter goes quiet, then its SIM turns up somewhere else' },
   'normal-day': { label: 'Normal day', what: 'No faults, just everyday signal blips' },
   quiet: { label: 'Quiet', what: 'Nothing happens: a baseline' },
+  'storm-night': {
+    label: 'Storm night',
+    what: 'Three transformers trip, a Brunswick cell goes down and two meters fail, on a noisy evening',
+  },
+  // What "Inject fault" plays: one fault, starting now.
+  'live-power': { label: 'Injected power cut', what: '' },
+  'live-network': { label: 'Injected network outage', what: '' },
+  'live-meter': { label: 'Injected meter fault', what: '' },
+  'live-tamper': { label: 'Injected tamper', what: '' },
 };
+
+/** A scenario's name as people say it ("Storm night", "Injected meter fault"). */
+export function scenarioName(name: string | null | undefined): string {
+  return (name && SCENARIO_TEXT[name]?.label) ?? name ?? '';
+}
 
 // ---------- The demo key ----------
 
@@ -141,9 +155,20 @@ export function useTwinStatus(active: boolean, everyMs = 2000) {
 
   useEffect(() => {
     if (!active || !CONTROLS_AVAILABLE) return;
-    refresh();
-    const timer = setInterval(refresh, everyMs);
-    return () => clearInterval(timer);
+    // Wait for each answer before asking again. With setInterval, a slow twin (10 s timeouts)
+    // stacked up five requests at once and used up the browser's six connections to ingest-api,
+    // so the meter list and the live stream couldn't get through.
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const loop = async () => {
+      await refresh();
+      if (!stopped) timer = setTimeout(loop, everyMs);
+    };
+    loop();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [active, everyMs, refresh]);
 
   return { status, error, refresh };

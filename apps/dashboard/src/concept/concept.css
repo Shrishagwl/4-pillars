@@ -1,0 +1,1259 @@
+/*
+ * Concept: control room + outage desk. Calm and editorial: warm white page, sand filter band,
+ * hairlines between panes (no cards, no shadows), navy text, blue only for the active tab,
+ * selection, links and the one action. Telstra palette and type; Telstra fonts when installed.
+ */
+
+.cx {
+  --ink: #131a35;
+  --dim: #5c5f6e;
+  --blue: #1b2e5f; /* Telstra's deep blue for links, selection and the main action */
+  --wash: #f1f5ff; /* Telstra's pale blue: hover, selected rows, the open tab */
+  --wash-2: #e4ebfb;
+  --page: #fff; /* telstra.com's menu: white surface, navy text, a Sand 40 side panel */
+  --sand: #f5ede3; /* skin: the one warm panel */
+  --card: #fff; /* white cards with a subtle border, as on telstra.com */
+  --card-line: rgb(5 5 5 / 0.1); /* Able "borderSubtle" */
+  --line: #ebe5dc;
+  --earth: #f44e1a;
+  --text:
+    "Telstra Text Variable", "Telstra Text", "IBM Plex Sans Variable", "Helvetica Neue", Helvetica,
+    Arial, sans-serif;
+  --display:
+    "Telstra Display", "Telstra Text Variable", "IBM Plex Sans Variable", "Helvetica Neue",
+    Helvetica, Arial, sans-serif;
+
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+
+.cx button,
+.cx select,
+.cx input {
+  font: inherit;
+  color: inherit;
+}
+
+.cx-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-dim {
+  color: var(--dim);
+}
+
+.cx-small {
+  font-size: 13px;
+}
+
+.cx-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.cx-empty {
+  padding: 20px;
+  margin: 0;
+  color: var(--dim);
+}
+
+/* ---------- top bar: brand, text tabs with a blue underline ---------- */
+.cx-top {
+  display: flex;
+  align-items: stretch;
+  gap: 28px;
+  padding: 0 32px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+.cx-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  color: inherit;
+  text-decoration: none;
+  font-family: var(--display);
+  font-size: 19px;
+}
+
+.cx-brand b {
+  font-weight: 500;
+}
+
+.cx-brand img {
+  height: 24px;
+}
+
+.cx-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.cx-tabs button,
+.cx-tabs a {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cx-tabs button:hover,
+.cx-tabs a:hover {
+  color: var(--blue);
+}
+
+/* The open item gets a pale blue fill and blue text, like telstra.com's menu. */
+.cx-tabs button.is-on {
+  background: var(--wash);
+  color: var(--blue);
+}
+
+/* ---------- page heading and data provenance ---------- */
+.cx-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  padding: 14px 32px 10px;
+  flex: none;
+}
+
+/* Working screen: navy Display Bold, as telstra.com does outside its promo bands. */
+.cx-head h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.cx-head p {
+  margin: 4px 0 0;
+  color: var(--dim);
+}
+
+.cx-prov {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.cx-prov b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.cx-prov i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #008a00;
+}
+
+.cx-prov span {
+  color: var(--dim);
+}
+
+.cx-prov.is-down b {
+  color: #c93a0e;
+}
+
+.cx-prov.is-down i {
+  background: var(--earth);
+}
+
+/* ---------- sand filter band ---------- */
+.cx-filter {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 32px 12px;
+  flex: none;
+}
+
+/* White pill search, like the playbook's website header. */
+.cx-search {
+  width: 300px;
+  padding: 7px 16px;
+  border: 1px solid #d6cdc0;
+  border-radius: 999px;
+  background: #fff;
+}
+
+.cx-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cx select {
+  padding: 6px 12px;
+  border: 1px solid #d6cdc0;
+  border-radius: 999px;
+  background: #fff;
+}
+
+.cx-search:focus-visible,
+.cx select:focus-visible,
+.cx button:focus-visible,
+.cx a:focus-visible {
+  outline: 2px solid var(--earth);
+  outline-offset: 2px;
+}
+
+.cx-sum {
+  margin: 0 0 0 auto;
+  color: var(--dim);
+}
+
+.cx-sum b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ---------- shared pane title ---------- */
+.cx-pane {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 15px;
+  font-weight: 500;
+  border-bottom: 1px solid var(--line);
+}
+
+.cx-pane .cx-dim {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* ---------- control room: map + log | detail, as two Sand 20 cards ---------- */
+.cx-room {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 12px;
+  padding: 0 32px 16px;
+}
+
+.cx-centre,
+.cx-detail {
+  background: var(--card);
+  border: 1px solid var(--card-line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+/* Telstra's status lozenges: a pale tint of the status colour with the label in colour. */
+.cx-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: var(--dim);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.cx-status i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Status in the brand's own colours: Earth dot on skin for action, pale blue for waiting,
+   and plain grey text once handled. The label carries the meaning; colour only supports it. */
+.cx-status--act {
+  background: var(--sand);
+  color: var(--ink);
+}
+
+.cx-status--act i {
+  background: var(--earth);
+}
+
+.cx-status--wait {
+  background: var(--wash);
+  color: var(--blue);
+}
+
+.cx-status--done {
+  padding-left: 0;
+  background: none;
+  color: var(--dim);
+}
+
+.cx-centre {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The map gets about two thirds of the column so it reads closer to 2.5:1, not a 4:1 strip;
+   the log keeps three or four rows and scrolls. */
+.cx-mapwrap {
+  flex: 2;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.cx-mapwrap .cx-pane {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.cx-map {
+  position: relative;
+  flex: 1;
+  min-height: 200px;
+}
+
+.cx-map .meter-map .leaflet-tile-pane {
+  filter: grayscale(1) contrast(0.7) brightness(1.08);
+  opacity: 0.55;
+}
+
+.cx-caption {
+  margin: 0;
+  padding: 8px 16px;
+  font-size: 12px;
+  color: var(--dim);
+  border-top: 1px solid var(--line);
+}
+
+/* Map key: cause by shape, status by colour (taken from the earlier dashboard). */
+.cx-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 8px 16px;
+  list-style: none;
+  font-size: 12.5px;
+  border-top: 1px solid var(--line);
+}
+
+/* On wider screens the title and key float on the map as white chips (as in the earlier
+   dashboard), so the map gets the full height of its pane. */
+@media (min-width: 861px) {
+  .cx-mapwrap {
+    position: relative;
+  }
+
+  .cx-mapwrap .cx-pane,
+  .cx-mapwrap .cx-legend {
+    position: absolute;
+    z-index: 800;
+    left: 12px;
+    background: #fff;
+    border: 1px solid var(--card-line);
+    border-radius: 8px;
+  }
+
+  .cx-mapwrap .cx-pane {
+    top: 12px;
+    gap: 10px;
+    padding: 6px 12px;
+  }
+
+  /* The key as a stacked white card, as in the earlier dashboard. */
+  .cx-mapwrap .cx-legend {
+    bottom: 12px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    width: max-content;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 13.5px;
+  }
+
+  .cx-mapwrap .cx-legend .cause-mark,
+  .cx-mapwrap .cx-legend__dot {
+    width: 12px;
+    height: 12px;
+  }
+
+  .cx-map .leaflet-top.leaflet-left {
+    top: 44px;
+  }
+}
+
+.cx-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cx-legend__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.cx-legend .cx-dim {
+  margin-left: auto;
+}
+
+.cx-log {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 200px;
+}
+
+.cx-log__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.cx-more {
+  align-self: flex-start;
+  margin: 8px 16px 10px;
+}
+
+/* ---------- tables (event log, outage desk) ---------- */
+.cx-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cx-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 9px 14px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dim);
+  text-align: left;
+}
+
+.cx-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.cx-table tr.is-on td {
+  background: var(--wash);
+}
+
+.cx-table td small {
+  display: block;
+  margin-top: 2px;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.cx-table--log td {
+  padding: 8px 14px;
+  font-size: 13.5px;
+}
+
+.cx-num,
+.cx-table th.cx-num {
+  text-align: right;
+}
+
+/* ---------- outage desk rows: grouped by status, the whole row opens the report ---------- */
+.cx-table .cx-group th {
+  position: static;
+  padding: 18px 14px 8px;
+  background: transparent;
+  color: var(--dim);
+  font-weight: 500;
+}
+
+.cx-table tbody:first-of-type .cx-group th {
+  padding-top: 12px;
+}
+
+.cx-row {
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.cx-rowlink {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.cx-row__chev {
+  color: var(--dim);
+  transition:
+    color 120ms ease-out,
+    transform 160ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cx-row:hover {
+    background: var(--wash);
+  }
+
+  .cx-row:hover .cx-rowlink {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .cx-row:hover .cx-row__chev {
+    color: var(--blue);
+    transform: translateX(2px);
+  }
+}
+
+.cx-assess {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cx-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--blue);
+  font-family: var(--font-mono);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.cx-more.cx-link {
+  font-family: inherit;
+}
+
+/* ---------- "How we know" and the demo menu: small panels under their buttons ---------- */
+.cx-link--text {
+  font-family: inherit;
+}
+
+.cx-popwrap {
+  position: relative;
+  display: inline-block;
+}
+
+.cx-top > .cx-popwrap {
+  align-self: center;
+  margin-left: auto;
+}
+
+.cx-pop {
+  position: absolute;
+  z-index: 1200;
+  top: calc(100% + 8px);
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px 18px;
+  background: #fff;
+  border: 1px solid var(--card-line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(19 26 53 / 0.12);
+  color: var(--ink);
+  font-size: 14px;
+  text-align: left;
+  white-space: normal;
+}
+
+.cx-pop--right {
+  right: 0;
+}
+
+.cx-pop--left {
+  left: 0;
+}
+
+.cx-pop__title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.cx-pop__note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--dim);
+}
+
+.cx-pop__error {
+  margin: 0;
+  font-size: 13px;
+  color: #c93a0e;
+}
+
+.cx-proof {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cx-proof th,
+.cx-proof td {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+}
+
+.cx-proof thead th {
+  padding-top: 0;
+  font-size: 12.5px;
+  color: var(--dim);
+  border-bottom-color: var(--ink);
+}
+
+.cx-proof .cx-num {
+  padding-left: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-proof tbody td:nth-child(2) {
+  font-weight: 700;
+}
+
+/* The demo button: an outlined pill, quieter than the operator's actions. */
+.cx .cx-demo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  background: #fff;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cx .cx-demo:hover {
+    background: var(--wash);
+  }
+}
+
+.cx-demo__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--earth);
+}
+
+.cx-demo__now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.cx-demo__now p {
+  margin: 0;
+}
+
+.cx-demo__list {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cx-demo__list button {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cx-demo__list button span {
+  font-size: 12.5px;
+  color: var(--dim);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cx-demo__list button:hover:not(:disabled) {
+    background: var(--wash);
+  }
+}
+
+.cx-demo__list button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* The demo key form inside the menu. */
+.cx-pop .demo-key {
+  width: 100%;
+}
+
+.cx-pop .demo-key__row input {
+  border-radius: 999px;
+}
+
+.cx-pop .button {
+  border: 2px solid var(--blue);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--blue);
+}
+
+/* Back to the operator's screens from a full page. */
+.cx .cx-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 32px 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--blue);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cx-back:hover {
+  text-decoration: underline;
+}
+
+/* Phones: the panels become a sheet along the bottom of the screen. */
+@media (max-width: 700px) {
+  .cx-pop {
+    position: fixed;
+    top: auto;
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: auto;
+  }
+
+  .cx .cx-back {
+    margin: 12px 16px 0;
+  }
+}
+
+/* ---------- Scenarios and Evaluation: the original pages inside this frame ----------
+   The old pages use the shared Telstra tokens, so pointing those at this palette restyles them
+   here without changing the pages themselves. */
+.cx-page {
+  --sky-60: #1b2e5f;
+  --primary: #1b2e5f;
+  --sky-20: #f1f5ff;
+  --bg: #fff;
+  --surface: #fff;
+  --line: rgb(5 5 5 / 0.1);
+  --muted: #5c5f6e;
+  --grey-60: #5c5f6e; /* the old grey notes were 3.8:1 on white */
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.cx-page .page {
+  padding: 14px 32px 32px;
+}
+
+.cx-page .page-header h1 {
+  margin: 0 0 4px;
+  font-family: var(--display);
+  font-size: 28px;
+  line-height: 1;
+}
+
+.cx-page .card-title {
+  font-family: var(--display);
+}
+
+.cx-page .button {
+  border-radius: 999px;
+}
+
+.cx-page .button--primary {
+  color: #fff;
+}
+
+.cx-page .button--ghost {
+  border: 2px solid var(--blue);
+  color: var(--blue);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cx-page .button--primary:hover:not(:disabled) {
+    background: #131a35;
+  }
+
+  .cx-page .button--ghost:hover:not(:disabled) {
+    background: var(--wash);
+  }
+}
+
+.cx-page .segmented {
+  flex-wrap: wrap;
+  background: var(--wash);
+  border-radius: 22px;
+}
+
+.cx-page .segmented__item {
+  border-radius: 999px;
+}
+
+.cx-page .segmented__item--active {
+  background: var(--blue);
+  color: #fff;
+  box-shadow: none;
+}
+
+.cx-page .kpi__value {
+  font-family: var(--display);
+}
+
+/* The charts highlight engine v3 in the old bright blue; show it in Telstra's deep blue here. */
+.cx-page svg [fill="#0d54ff"] {
+  fill: #1b2e5f;
+}
+
+.cx-page svg [stroke="#0d54ff"] {
+  stroke: #1b2e5f;
+}
+
+/* ---------- detail: evidence by question ---------- */
+/* The selected incident is the side panel: Sand 40, no border, like the menu's offer panel. */
+.cx-room .cx-detail {
+  overflow-y: auto;
+  background: var(--sand);
+  border-color: transparent;
+}
+
+.cx-d {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px 16px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.cx-d p {
+  margin: 0;
+}
+
+.cx-d__crumb {
+  font-size: 12.5px;
+}
+
+.cx-d__title {
+  margin: 2px 0 0;
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.cx-d p.cx-d__statement {
+  margin-top: 6px;
+}
+
+.cx-ev {
+  margin: 6px 0 0;
+}
+
+.cx-ev div {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.cx-ev dt {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.cx-ev dd {
+  margin: 0;
+}
+
+.cx-ev small,
+.cx-src {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.cx-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0 0;
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.cx-block h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cx-bars {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.cx-bars li {
+  display: grid;
+  grid-template-columns: 108px 1fr 40px;
+  align-items: center;
+  gap: 10px;
+  color: var(--dim);
+}
+
+.cx-bars li.is-top {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.cx-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: #efe9e0;
+  overflow: hidden;
+}
+
+.cx-bar i {
+  display: block;
+  height: 100%;
+  background: #b9b0a3;
+}
+
+.cx-bars li.is-top .cx-bar i {
+  background: var(--ink);
+}
+
+.cx-bars .cx-mono {
+  text-align: right;
+}
+
+.cx-d__rec {
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.cx-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 4px;
+}
+
+/* Buttons: Telstra pills. Blue filled = the one action; outlined = secondary. */
+.cx .cx-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  border: 2px solid var(--blue);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--blue);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 120ms ease-out,
+    transform 120ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cx .cx-btn:hover {
+    background: var(--wash);
+  }
+
+  .cx .cx-btn--primary:hover {
+    background: #131a35;
+  }
+}
+
+.cx .cx-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.cx .cx-btn--primary {
+  background: var(--blue);
+  color: #fff;
+}
+
+/* The playbook's CTA pill carries a chevron. */
+.cx-chev {
+  width: 7px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cx .cx-btn:disabled {
+  border-color: var(--line);
+  background: #f4f1ec;
+  color: var(--dim);
+  cursor: default;
+}
+
+/* ---------- outage desk ---------- */
+.cx-deskwrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 32px 32px;
+}
+
+/* Seamless desk: no box around the table, just the page, a header rule and row hairlines. */
+.cx-deskwrap .cx-table {
+  border-collapse: collapse;
+}
+
+.cx-deskwrap .cx-table thead th {
+  background: var(--page);
+  border-bottom: 1px solid var(--ink);
+}
+
+.cx-deskwrap .cx-table td {
+  padding: 14px;
+}
+
+.cx-deskwrap .cx-table th:first-child,
+.cx-deskwrap .cx-table td:first-child {
+  padding-left: 0;
+}
+
+.cx-deskwrap .cx-table th:last-child,
+.cx-deskwrap .cx-table td:last-child {
+  padding-right: 0;
+}
+
+.cx-deskwrap .cx-table .cx-group th {
+  padding: 22px 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.cx-storywrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.cx-back {
+  margin: 14px 32px 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--blue);
+  cursor: pointer;
+}
+
+.cx-back:hover {
+  text-decoration: underline;
+}
+
+/* The story keeps its own look; inside the desk it doesn't need a full screen. */
+.st.cx-embed {
+  min-height: 0;
+  background: transparent;
+}
+
+/* Big screens: a wider side panel keeps the map from turning into a strip. */
+@media (min-width: 1680px) {
+  .cx-room {
+    grid-template-columns: minmax(0, 1fr) 440px;
+  }
+}
+
+@media (max-width: 1440px) {
+  .cx-room {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+
+  .cx-search {
+    width: 300px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .cx-room {
+    grid-template-columns: minmax(0, 1fr) 290px;
+  }
+
+  .cx-filter {
+    flex-wrap: wrap;
+  }
+
+  .cx-sum {
+    margin: 0;
+    flex-basis: 100%;
+  }
+}
+
+/* Narrow screens: selected incident, then map and log. */
+@media (max-width: 860px) {
+  .cx {
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .cx-top {
+    flex-wrap: wrap;
+    gap: 0 20px;
+    padding: 0 16px;
+  }
+
+  .cx-tabs button,
+  .cx-tabs a {
+    padding: 10px 12px;
+  }
+
+  .cx-tabs {
+    margin-left: -12px;
+  }
+
+  .cx-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 16px;
+  }
+
+  .cx-head h1 {
+    font-size: 24px;
+  }
+
+  .cx-prov {
+    align-items: flex-start;
+  }
+
+  .cx-filter {
+    gap: 10px 12px;
+    padding: 12px 16px;
+  }
+
+  .cx-search {
+    flex: 1 1 100%;
+    width: auto;
+  }
+
+  .cx-room {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 16px 16px;
+  }
+
+  .cx-detail {
+    order: 1;
+  }
+
+  .cx-centre {
+    order: 2;
+  }
+
+  .cx-map {
+    height: 260px;
+    flex: none;
+  }
+
+  .cx-table--log td {
+    padding: 8px 10px;
+  }
+
+  .cx-table--log td:nth-child(-n + 2) {
+    white-space: nowrap;
+  }
+
+  .cx-deskwrap {
+    overflow-x: auto;
+    padding: 12px 16px 24px;
+  }
+
+  .cx-deskwrap .cx-table {
+    min-width: 620px;
+  }
+
+  .cx-back {
+    margin: 12px 16px 0;
+  }
+}
+
+/* Phones: the desk keeps incident, assessment and meters; score and owner are in the report. */
+@media (max-width: 700px) {
+  .cx-deskwrap .cx-table--desk {
+    min-width: 0;
+  }
+
+  .cx-table--desk th:nth-child(3),
+  .cx-table--desk td:nth-child(3),
+  .cx-table--desk th:nth-child(5),
+  .cx-table--desk td:nth-child(5) {
+    display: none;
+  }
+
+  .cx-deskwrap .cx-table--desk td {
+    padding: 12px 10px;
+  }
+}

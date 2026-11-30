@@ -46,21 +46,32 @@ export const CAUSE_STYLE: Record<Cause, CauseStyle> = {
 /** Grey for meters that are reporting normally. */
 export const ONLINE_COLOR = '#a0a0a0';
 
+/**
+ * Cause colours for the 4 Pillars dashboard in Telstra's palette: Earth for power and Telstra
+ * blue for the network. Telstra has no green or magenta, so meter fault and tamper keep theirs.
+ */
+export const TELSTRA_CAUSE_COLOR: Record<Cause, string> = {
+  POWER: '#f44e1a',
+  NETWORK: '#0e55f9',
+  METER_FAULT: CAUSE_STYLE.METER_FAULT.color,
+  TAMPER: CAUSE_STYLE.TAMPER.color,
+};
+
 /** Shown instead of the cause when the engine wants a person to decide. */
 export const REVIEW_STYLE = { label: 'Needs review', color: '#da1e28', tint: '#fbe0e1' };
 
 interface ActionText {
   button: string; // text on the main button
-  done: string; // text once the operator has clicked it
+  done: string; // text once the click is saved: a recorded decision, not proof a crew went out
 }
 
 export const ACTION_TEXT: Record<Action, ActionText> = {
-  DISPATCH_POWER_CREW: { button: 'Dispatch power crew', done: 'Power crew dispatched' },
-  WAIT_FOR_NETWORK: { button: 'Hold crews', done: 'Crews on hold' },
-  DISPATCH_METER_TECH: { button: 'Send meter technician', done: 'Technician sent' },
-  INVESTIGATE_TAMPER: { button: 'Investigate tamper', done: 'Investigation opened' },
-  MANUAL_REVIEW: { button: 'Review manually', done: 'Marked as reviewed' },
-  HOLD_AND_RECHECK: { button: 'Send now', done: 'Technician sent' },
+  DISPATCH_POWER_CREW: { button: 'Dispatch power crew', done: 'Power crew request recorded' },
+  WAIT_FOR_NETWORK: { button: 'Hold crews', done: 'Hold on crews recorded' },
+  DISPATCH_METER_TECH: { button: 'Send meter technician', done: 'Technician request recorded' },
+  INVESTIGATE_TAMPER: { button: 'Investigate tamper', done: 'Tamper check recorded' },
+  MANUAL_REVIEW: { button: 'Review manually', done: 'Review recorded' },
+  HOLD_AND_RECHECK: { button: 'Send now', done: 'Technician request recorded' },
 };
 
 /** One sentence for the "Recommended action" card. */
