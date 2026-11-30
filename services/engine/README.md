@@ -10,7 +10,9 @@ explains why. Calls Telstra only through telstra-gateway.
 ## How a verdict is made
 
 1. **Cluster** (`clustering.py`): meters that went silent in the last 15 minutes, linked by
-   transformer and by suburb-and-time. A transformer whose meters said "detached" within 30 s
+   transformer and by suburb-and-time. A cluster with no busy transformer (2+ meters and 10%+
+   of its meters silent) is split back into single meters, so a dead meter and a few dropouts
+   on a noisy night don't add up to one incident. A transformer whose meters said "detached" within 30 s
    (a power cut) is split out of bigger clusters, so it isn't glued to a dying meter next door
    or a network outage in the same suburb.
 2. **Signals** (`gateway.py`, through telstra-gateway): is there a listed network outage in the

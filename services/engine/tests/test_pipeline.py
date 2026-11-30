@@ -95,3 +95,18 @@ def test_a_lone_meter_fault_next_to_a_power_outage_stays_separate():
 
 def test_quiet_day_gives_nothing():
     assert assess([], TOPOLOGY, NOW) == []
+
+
+def test_two_lone_meter_faults_and_noise_in_one_suburb_are_not_a_network_outage():
+    # The storm-night bug: lone dropouts on four Carlton transformers, each under 2 minutes
+    # from the next, were chained into one incident and called a network outage.
+    events = [
+        silent("T1-M03", 300, 7),
+        silent("T2-M10", 230, 7),
+        silent("T3-M07", 160, 7),
+        silent("T4-M05", 90, 7),
+    ]
+    assessments = assess(events, TOPOLOGY, NOW, split_bursts=True)
+
+    assert [a.cluster.size for a in assessments] == [1, 1, 1, 1]
+    assert all(a.result.cause is Cause.METER_FAULT for a in assessments)
