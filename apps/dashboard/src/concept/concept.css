@@ -6,15 +6,15 @@
 
 .cx {
   --ink: #131a35;
-  --dim: #5c5f6e;
-  --blue: #1b2e5f; /* Telstra's deep blue for links, selection and the main action */
-  --wash: #f1f5ff; /* Telstra's pale blue: hover, selected rows, the open tab */
-  --wash-2: #e4ebfb;
+  --dim: #1a2e61; /* Sky 80: the palette has no grey */
+  --blue: #1a2e61; /* Telstra's deep blue for links, selection and the main action */
+  --wash: #d8f0fe; /* Telstra's pale blue: hover, selected rows, the open tab */
+  --wash-2: #d8f0fe;
   --page: #fff; /* telstra.com's menu: white surface, navy text, a Sand 40 side panel */
-  --sand: #f5ede3; /* skin: the one warm panel */
+  --sand: #f5ede2; /* skin: the one warm panel */
   --card: #fff; /* white cards with a subtle border, as on telstra.com */
-  --card-line: rgb(5 5 5 / 0.1); /* Able "borderSubtle" */
-  --line: #ebe5dc;
+  --card-line: #d4cdc3; /* Sand 60 */
+  --line: #d4cdc3; /* Sand 60 */
   --earth: #f44e1a;
   --text:
     "Telstra Text Variable", "Telstra Text", "IBM Plex Sans Variable", "Helvetica Neue", Helvetica,
@@ -169,7 +169,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #008a00;
+  background: #0d54ff; /* Sky 60 */
 }
 
 .cx-prov span {
@@ -177,7 +177,7 @@
 }
 
 .cx-prov.is-down b {
-  color: #c93a0e;
+  color: #131a35;
 }
 
 .cx-prov.is-down i {
@@ -197,7 +197,7 @@
 .cx-search {
   width: 300px;
   padding: 7px 16px;
-  border: 1px solid #d6cdc0;
+  border: 1px solid #d4cdc3;
   border-radius: 999px;
   background: #fff;
 }
@@ -210,7 +210,7 @@
 
 .cx select {
   padding: 6px 12px;
-  border: 1px solid #d6cdc0;
+  border: 1px solid #d4cdc3;
   border-radius: 999px;
   background: #fff;
 }
@@ -335,6 +335,29 @@
   position: relative;
   flex: 1;
   min-height: 200px;
+}
+
+/* Leaflet's own controls in the palette: Sand behind the tiles while they load, Sky 100 on the
+   zoom buttons and scale bar, Sky 80 attribution links. */
+.cx .leaflet-container {
+  background: #f5ede2;
+}
+
+.cx .leaflet-bar {
+  border-color: #d4cdc3;
+}
+
+.cx .leaflet-bar a {
+  color: #131a35;
+}
+
+.cx .leaflet-control-scale-line {
+  border-color: #131a35;
+  color: #131a35;
+}
+
+.cx .leaflet-control-attribution a {
+  color: #1a2e61;
 }
 
 .cx-map .meter-map .leaflet-tile-pane {
@@ -621,7 +644,7 @@
 .cx-pop__error {
   margin: 0;
   font-size: 13px;
-  color: #c93a0e;
+  color: #131a35;
 }
 
 .cx-proof {
@@ -782,14 +805,22 @@
    The old pages use the shared Telstra tokens, so pointing those at this palette restyles them
    here without changing the pages themselves. */
 .cx-page {
-  --sky-60: #1b2e5f;
-  --primary: #1b2e5f;
-  --sky-20: #f1f5ff;
+  --sky-60: #1a2e61;
+  --primary: #1a2e61;
+  --sky-20: #d8f0fe;
   --bg: #fff;
   --surface: #fff;
-  --line: rgb(5 5 5 / 0.1);
-  --muted: #5c5f6e;
-  --grey-60: #5c5f6e; /* the old grey notes were 3.8:1 on white */
+  --line: #d4cdc3;
+  --muted: #1a2e61;
+  --grey-80: #1a2e61;
+  --grey-60: #1a2e61;
+  --grey-30: #d4cdc3;
+  --grey-20: #d4cdc3;
+  --grey-10: #fef9ef;
+  --sky-80: #1a2e61;
+  --shamrock-60: #0d54ff; /* good news: Sky 60 */
+  --crimson-60: #131a35; /* needs a person: Sky 100 text */
+  --pinot-60: #131a35;
   --radius-md: 12px;
   --radius-lg: 16px;
 
@@ -856,13 +887,32 @@
   font-family: var(--display);
 }
 
-/* The charts highlight engine v3 in the old bright blue; show it in Telstra's deep blue here. */
+/* The charts write their colours onto each element (so downloads match), in the old greys and
+   blue. Here they take the palette: engine v3 in Earth 80, the others in Sky 80, grid in Sand 60. */
 .cx-page svg [fill="#0d54ff"] {
-  fill: #1b2e5f;
+  fill: #f44e1a;
 }
 
 .cx-page svg [stroke="#0d54ff"] {
-  stroke: #1b2e5f;
+  stroke: #f44e1a;
+}
+
+.cx-page svg [fill="#828282"],
+.cx-page svg [fill="#505050"] {
+  fill: #1a2e61;
+}
+
+.cx-page svg [stroke="#828282"],
+.cx-page svg [stroke="#505050"] {
+  stroke: #1a2e61;
+}
+
+.cx-page svg [stroke="#e3e3e3"] {
+  stroke: #d4cdc3;
+}
+
+.cx-page .run-state--failed {
+  background: var(--earth-20);
 }
 
 /* ---------- detail: evidence by question ---------- */
@@ -969,14 +1019,14 @@
 .cx-bar {
   height: 6px;
   border-radius: 3px;
-  background: #efe9e0;
+  background: #fff;
   overflow: hidden;
 }
 
 .cx-bar i {
   display: block;
   height: 100%;
-  background: #b9b0a3;
+  background: #d4cdc3;
 }
 
 .cx-bars li.is-top .cx-bar i {
@@ -1052,7 +1102,7 @@
 
 .cx .cx-btn:disabled {
   border-color: var(--line);
-  background: #f4f1ec;
+  background: #fef9ef; /* Sand 20 */
   color: var(--dim);
   cursor: default;
 }

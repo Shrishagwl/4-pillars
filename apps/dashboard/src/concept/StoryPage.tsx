@@ -10,7 +10,13 @@ import { MeterMap } from '../components/MeterMap.tsx';
 import { fetchHistory, type History } from '../data/actions.ts';
 import { SOURCE } from '../data/source.ts';
 import type { Action, Cause, ClosedIncident, Incident, Meter } from '../types.ts';
-import { ACTION_TEXT, actionSentence, CAUSE_STYLE, TELSTRA_CAUSE_COLOR } from '../utils/causes.ts';
+import {
+  ACTION_TEXT,
+  actionSentence,
+  CAUSE_STYLE,
+  TELSTRA_CAUSE_COLOR,
+  TELSTRA_NORMAL_COLOR,
+} from '../utils/causes.ts';
 import { savedDollars } from '../utils/costs.ts';
 import { clockTime, dollars, duration, splitEvidence } from '../utils/format.ts';
 import './story.css';
@@ -177,6 +183,7 @@ export function Story(props: StoryProps & { incident: Incident }) {
               selectedId={incident.incidentId}
               focusId={incident.incidentId}
               colorOf={(i) => TELSTRA_CAUSE_COLOR[i.cause]}
+              normalColor={TELSTRA_NORMAL_COLOR}
             />
           </div>
         </div>
