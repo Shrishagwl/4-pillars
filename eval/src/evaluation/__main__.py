@@ -5,6 +5,7 @@ uv run pillars-eval ablations    --seeds 50 --out results/
 uv run pillars-eval sensitivity  --seeds 20 --out results/
 uv run pillars-eval holdout                 --out results/   (the final check, run once)
 uv run pillars-eval live                    --out results/   (needs `docker compose up`)
+uv run pillars-eval models       --seeds 50 --out results/   (v3 vs v4, clean vs messy runs)
 """
 
 import argparse
@@ -16,9 +17,18 @@ from .final import holdout, holdout_markdown, reliability
 from .live import compare as live_compare
 from .live import markdown as live_markdown
 from .metrics import results_table
+from .models import compare as compare_models
 from .runner import run_batch, write_results
+from .sim import SimSettings
 from .systems import B0, B1, EngineSystem
-from .training import train_v2, train_v3, training_examples, v2_system, v3_system
+from .training import (
+    train_v2,
+    train_v3,
+    train_v4,
+    training_examples,
+    v2_system,
+    v3_system,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -49,6 +59,15 @@ def build_parser() -> argparse.ArgumentParser:
     hold = sub.add_parser("holdout", help="the final check on held-out seeds and layouts")
     hold.add_argument("--seeds", type=int, default=0, help="unused; the held-out set is fixed")
     hold.add_argument("--out", type=Path, default=Path("results"))
+
+    models = sub.add_parser("models", help="v3 vs v4, trained and tested on clean and messy runs")
+    models.add_argument(
+        "--update-engine-model",
+        action="store_true",
+        help="also save v4 (trained on messy runs) as the engine's models/v4.json",
+    )
+    models.add_argument("--seeds", type=int, default=50, help="runs per fault type")
+    models.add_argument("--out", type=Path, default=Path("results"))
 
     live = sub.add_parser("live", help="same scenarios through the services and the library")
     live.add_argument("--seeds", type=int, default=1, help="seeds per case")
@@ -118,6 +137,19 @@ def command_sensitivity(seeds: int, out: Path) -> None:
     print(f"\nSaved sensitivity.csv and sensitivity.md in {out}/")
 
 
+def command_models(seeds: int, out: Path, update_engine_model: bool = False) -> None:
+    rows = compare_models(range(seeds))
+    out.mkdir(parents=True, exist_ok=True)
+    v4 = train_v4(SimSettings(messy=True))
+    v4.save(out / "model-v4.json")
+    if update_engine_model:
+        v4.save(ENGINE_MODEL / "v4.json")
+    write_rows(out / "models.csv", rows)
+    (out / "models.md").write_text(markdown_table(rows) + "\n", encoding="utf-8", newline="\n")
+    print(markdown_table(rows))
+    print(f"\nSaved models.csv and models.md in {out}/")
+
+
 def command_live(seeds: int, out: Path, twin: str, engine: str) -> None:
     rows = [r for seed in range(1, seeds + 1) for r in live_compare(twin, engine, seed)]
     table = live_markdown(rows)
@@ -138,9 +170,10 @@ def main(argv: list[str] | None = None) -> None:
         "ablations": command_ablations,
         "sensitivity": command_sensitivity,
         "holdout": command_holdout,
+        "models": command_models,
     }
-    if args.command == "run":
-        command_run(args.seeds, args.out, args.update_engine_model)
+    if args.command in ("run", "models"):
+        commands[args.command](args.seeds, args.out, args.update_engine_model)
     else:
         commands[args.command](args.seeds, args.out)
     print(f"Done in {time.perf_counter() - started:.1f} s")

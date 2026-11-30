@@ -15,11 +15,19 @@ What a run contains:
 
 SimSettings holds the knobs the sensitivity tests turn. Defaults are the twin's own defaults
 (see docs/twin-settings.md for where they come from).
+
+Messy runs (`SimSettings(messy=True)`): with the defaults every power cut has 70% last gasps,
+every network outage drops 60-90% of a suburb, and so on. A model trained only on that learns
+that the causes never overlap and ends up near 100% sure of everything. In a messy run each
+seed draws its own knobs from wide ranges (`MESSY_RANGES`): weak or strong last gasps, small
+or big network outages that spread slowly or fast, outages Telstra lists late or not at all,
+quiet or very noisy days. On top of that some LoC reports are lost and event times are off by
+a few seconds. The twin itself is unchanged; this only changes how the eval drives it.
 """
 
 import random
 from bisect import bisect_right
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from functools import lru_cache
 
@@ -63,6 +71,43 @@ class SimSettings:
     # Location Verification: chance it gets a fresh fix of a SIM that is back online at its
     # meter's address (the same 90% as noticing a moved SIM; no public figure, see #23).
     location_fix_rate: float = 0.9
+    # Network outage: share of the suburb that loses signal, and over how long. Twin defaults.
+    network_drop_share: tuple[float, float] = (0.6, 0.9)
+    network_drop_over_s: float = 180.0
+    # Share of LoC reports that never arrive, and how far (seconds, either way) event times are off.
+    lost_report_rate: float = 0.0
+    time_jitter_s: float = 0.0
+    # Each seed draws its own knobs from MESSY_RANGES (see the top of the module).
+    messy: bool = False
+
+
+# Wide ranges for messy runs. Each run draws one value per knob, uniformly.
+MESSY_RANGES: dict[str, tuple[float, float]] = {
+    "last_gasp_rate": (0.2, 0.95),
+    "detection_delay_s": (90.0, 360.0),
+    # Up to an hour: some outages are only listed after the run ends, i.e. never.
+    "outage_api_lag_s": (300.0, 3600.0),
+    "blips_per_hour": (0.0, 30.0),
+    "stale_outage_rate": (0.0, 0.5),
+    "tamper_detect_rate": (0.6, 1.0),
+    "location_fix_rate": (0.6, 1.0),
+    "network_drop_low": (0.15, 0.6),  # the low end of the drop share; the high end adds 0-0.3
+    "network_drop_over_s": (60.0, 900.0),
+    "lost_report_rate": (0.0, 0.1),
+    "time_jitter_s": (0.0, 20.0),
+}
+
+
+def messy_settings(kind: str, seed: int, settings: SimSettings) -> SimSettings:
+    """This run's own knobs, drawn from MESSY_RANGES. The same kind and seed always give the
+    same draw, and it has its own random generator so nothing else shifts."""
+    rng = random.Random(f"messy:{kind}:{seed}")
+    draw = {name: rng.uniform(low, high) for name, (low, high) in MESSY_RANGES.items()}
+    low = draw.pop("network_drop_low")
+    high = min(1.0, low + rng.uniform(0.0, 0.3))
+    return replace(
+        settings, messy=False, network_drop_share=(round(low, 3), round(high, 3)), **draw
+    )
 
 
 @dataclass(frozen=True)
@@ -157,6 +202,8 @@ def scenario_for(kind: str, settings: SimSettings) -> Scenario:
     if kind == "network":
         lag_min = settings.outage_api_lag_s / 60
         fault["notice_lag_min"] = [round(lag_min / 2), round(lag_min * 3 / 2)]
+        fault["drop_share"] = list(settings.network_drop_share)
+        fault["drop_over_s"] = settings.network_drop_over_s
     data: dict = {
         "name": f"eval-{kind}",
         "twin_seed": settings.twin_seed,
@@ -173,13 +220,19 @@ def simulate(kind: str, seed: int, settings: SimSettings | None = None) -> Run:
     if kind not in KIND_CAUSE:
         raise ValueError(f"unknown kind {kind!r}, expected one of {KINDS}")
     settings = settings or SimSettings()
-    scenario = scenario_for(kind, settings)
+    knobs = messy_settings(kind, seed, settings) if settings.messy else settings
+    scenario = scenario_for(kind, knobs)
     result = run_scenario(scenario, seed)
-    return _to_run(kind, seed, settings, scenario, result)
+    return _to_run(kind, seed, knobs, scenario, result, label=settings)
 
 
 def _to_run(
-    kind: str, seed: int, settings: SimSettings, scenario: Scenario, result: RunResult
+    kind: str,
+    seed: int,
+    settings: SimSettings,
+    scenario: Scenario,
+    result: RunResult,
+    label: SimSettings | None = None,
 ) -> Run:
     grid = build_grid(settings.twin_seed)
     by_id = {m.meter_id: m for m in grid.meters}
@@ -232,23 +285,32 @@ def _to_run(
         if lv_rng.random() < settings.location_fix_rate
     }
 
-    events = tuple(
-        MeterSilentEvent(
-            eventId=f"{kind}-{seed}-{i}",
-            subscriptionId="twin",
-            msisdn=report.msisdn,
-            reasonCode=report.reason_code,
-            reasonGroup=reason_group(report.reason_code),
-            eventTime=report.event_time,
-            receivedAt=report.event_time + timedelta(seconds=1),
+    # Lost reports and clock jitter (messy runs only; both are 0 by default). Own generator.
+    mess_rng = random.Random(f"mess:{kind}:{seed}")
+    events = []
+    for i, report in enumerate(result.loc_reports):
+        if settings.lost_report_rate and mess_rng.random() < settings.lost_report_rate:
+            continue
+        when = report.event_time
+        if settings.time_jitter_s:
+            when += timedelta(seconds=mess_rng.uniform(-1, 1) * settings.time_jitter_s)
+        events.append(
+            MeterSilentEvent(
+                eventId=f"{kind}-{seed}-{i}",
+                subscriptionId="twin",
+                msisdn=report.msisdn,
+                reasonCode=report.reason_code,
+                reasonGroup=reason_group(report.reason_code),
+                eventTime=when,
+                receivedAt=when + timedelta(seconds=1),
+            )
         )
-        for i, report in enumerate(result.loc_reports)
-    )
+    events = tuple(sorted(events, key=lambda e: e.eventTime))
 
     return Run(
         kind=kind,
         seed=seed,
-        settings=settings,
+        settings=label or settings,
         grid=grid,
         events=events,
         event_times=tuple(e.eventTime for e in events),

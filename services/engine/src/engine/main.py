@@ -13,6 +13,7 @@ from .bayes import NaiveBayes
 from .config import Settings, get_settings
 from .gateway import Gateway, _cloud_run_token
 from .logging import setup_logging
+from .logreg import LogisticRegression
 from .receiver import EventSink, LoggingSink, make_router
 from .rules import score_v1
 from .service import EngineService, utc_now
@@ -55,11 +56,16 @@ def meters_from_ingest(ingest_url: str):
 
 # The v3 model ships with the engine (trained by `pillars-eval run`, see docs/engine-v3.md).
 BUNDLED_MODEL = Path(__file__).parent / "models" / "v3.json"
+# v4: logistic regression trained on messy runs (`pillars-eval models`, see logreg.py).
+BUNDLED_V4 = Path(__file__).parent / "models" / "v4.json"
 
 
 def scorer_from_settings(settings: Settings):
     if settings.scorer == "v1":
         return score_v1
+    if settings.scorer == "v4":
+        path = Path(settings.model_path) if settings.model_path else BUNDLED_V4
+        return LogisticRegression.load(path).score
     model = NaiveBayes.load(Path(settings.model_path) if settings.model_path else BUNDLED_MODEL)
     return model.score
 
