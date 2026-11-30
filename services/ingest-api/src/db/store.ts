@@ -101,6 +101,29 @@ export class IngestStore {
   }
 
   /** Recent events, newest first. Used by the engine to catch up after a restart. */
+  /**
+   * Loss of Connectivity reports for some meters since a time, oldest first: when each meter
+   * dropped and its reason code. The dashboard draws an incident's drop-off pattern from this.
+   */
+  async eventsForMeters(
+    meterIds: string[],
+    since: Date,
+    limit = 5_000,
+  ): Promise<{ meterId: string; reasonCode: number; eventTime: string }[]> {
+    const { rows } = await this.pool.query(
+      `SELECT m.meter_id, e.reason_code, e.event_time
+       FROM ingest.loc_events e JOIN ingest.meters m ON m.msisdn = e.msisdn
+       WHERE m.meter_id = ANY($1) AND e.event_time >= $2
+       ORDER BY e.event_time LIMIT $3`,
+      [meterIds, since, limit],
+    );
+    return rows.map((r) => ({
+      meterId: r.meter_id,
+      reasonCode: r.reason_code,
+      eventTime: new Date(r.event_time).toISOString(),
+    }));
+  }
+
   async eventsSince(since: Date, limit = 10_000): Promise<MeterSilentEvent[]> {
     const { rows } = await this.pool.query(
       `SELECT event_id, subscription_id, msisdn, reason_code, event_time, received_at

@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { AU_MSISDN_PATTERN } from '@4p/contracts';
+import { AU_MSISDN_PATTERN, reasonGroup } from '@4p/contracts';
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { Type } from 'typebox';
 import type { IngestStore } from '../db/store.js';
@@ -57,4 +57,36 @@ export const meterRoutes: FastifyPluginAsyncTypebox<{
     reply.header('access-control-allow-origin', '*'); // the dashboard draws them on the map
     return { meters: await store.listMeters() };
   });
+  // When each of some meters dropped and why (Telstra's reason code), for the dashboard's
+  // drop-off pattern. Read only, like GET /meters; a few hundred meters and hours at most.
+  app.get(
+    '/meters/events',
+    {
+      schema: {
+        querystring: Type.Object({
+          ids: Type.String({
+            minLength: 1,
+            maxLength: 8_000,
+            pattern: '^[A-Za-z0-9_-]+(,[A-Za-z0-9_-]+)*$',
+          }),
+          since: Type.String({ format: 'date-time' }),
+        }),
+      },
+    },
+    async (req, reply) => {
+      reply.header('access-control-allow-origin', '*');
+      const ids = [...new Set(req.query.ids.split(','))].slice(0, 500);
+      const since = new Date(req.query.since);
+      const sixHours = 6 * 60 * 60 * 1000;
+      if (Number.isNaN(since.getTime()) || Date.now() - since.getTime() > sixHours) {
+        return reply.code(400).send({ error: 'since must be a time within the last 6 hours' });
+      }
+      return {
+        events: (await store.eventsForMeters(ids, since)).map((e) => ({
+          ...e,
+          reasonGroup: reasonGroup(e.reasonCode),
+        })),
+      };
+    },
+  );
 };
